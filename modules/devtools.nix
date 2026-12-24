@@ -85,6 +85,7 @@ in
       pkgsUnstable.herdr
       pkgsUnstable.herdr-core
       pkgsUnstable.herdr-desktop
+      pkgsUnstable.jq
       pkgsUnstable.gh
       pkgsUnstable.tuicr
     ]

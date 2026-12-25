@@ -21,12 +21,10 @@ in
   config = mkIf cfg.enable {
     environment.systemPackages = with pkgsUnstable; [
       cmake # Needed to build some plugins
-      cargo # Needed to build nvim Lua-Json5 plugin
       tree-sitter
       nodejs_24
       glib
       gcc
-      pandoc # For feed.nvim
       lua-language-server
       ast-grep
       neovim

@@ -9,4 +9,5 @@
   sops.defaultSopsFormat = "yaml";
   sops.secrets.wifi_name = { };
   sops.secrets.wifi_password = { };
+  sops.secrets.user_password = { };
 }

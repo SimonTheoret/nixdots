@@ -2,7 +2,7 @@
   config,
   lib,
   hostName,
-  sops,
+  sops-nix,
   ...
 }:
 
@@ -24,9 +24,9 @@ in
         "declarative"
         "imperative"
       ];
-      default = "imperative";
+      default = "declarative";
       example = "imperative";
-      description = "Configure ";
+      description = "Configure network manager declaratively";
     };
   };
   config = mkIf cfg.enable {
@@ -36,8 +36,8 @@ in
       allowAuxiliaryImperativeNetworks = true;
       enable = true;
       networks = {
-        "${sops.secrets.wifi_name}" = {
-          psk = "${sops.secrets.wifi_password}";
+        "${sops-nix.secrets.wifi_name}" = {
+          psk = "${sops-nix.secrets.wifi_password}";
         };
       };
     };

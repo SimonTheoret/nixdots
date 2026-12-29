@@ -188,7 +188,7 @@ in
         fishPlugins.fifc
         chafa
         tree
-        md-tui
+        keepassxc
       ]
       ++ [
         pkgsUnstable.kitty

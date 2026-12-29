@@ -25,7 +25,7 @@ in
     environment.systemPackages = [
       pkgsUnstable.helix
       # helix-master.helix.packages.
-      # helix-master.packages.${pkgs.system}.default
+      # helix-master.packages.${pkgs.stdenv.hostPlatform.system}.default
     ];
   };
 }

@@ -1,4 +1,3 @@
 .direnv
 result
-
-/server.qcow2
+/*.qcow2

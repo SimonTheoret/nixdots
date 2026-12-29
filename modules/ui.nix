@@ -143,7 +143,7 @@ in
         swaylock
         mako
         swayidle
-        inputs.niri-wallpaper.packages.${pkgs.system}.default
+        inputs.niri-wallpaper.packages.${pkgs.stdenv.hostPlatform.system}.default
         swaybg
         imagemagick
         awww

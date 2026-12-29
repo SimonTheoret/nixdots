@@ -34,12 +34,12 @@ in
     };
     hardware.nvidia-container-toolkit.enable = config.myNvidia.enable;
 
+    # The VM has no Nvidia GPU, and qemu-vm.nix overrides `videoDrivers`.
+    virtualisation.vmVariant.myNvidia.enable = lib.mkForce false;
+    virtualisation.vmVariantWithBootLoader.myNvidia.enable = lib.mkForce false;
+
     hardware.graphics.enable32Bit = config.myNvidia.enable; # Necessary for enableNvidia
 
-    # virtualisation.docker.rootless = {
-    #   enable = true;
-    #   setSocketVariable = true;
-    # };
     environment.systemPackages = with pkgsUnstable; [
       docker-compose
     ];

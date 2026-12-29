@@ -90,6 +90,7 @@ in
         pkgsUnstable.jq
         pkgsUnstable.gh
         pkgsUnstable.tuicr
+        pkgsUnstable.adrs
       ]
       ++ [
         pkgsUnstable.lazygit

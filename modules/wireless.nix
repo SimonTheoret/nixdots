@@ -2,15 +2,17 @@
   config,
   lib,
   hostName,
-  sops-nix,
   ...
 }:
 
 let
   inherit (lib) mkOption mkIf;
   cfg = config.myWireless;
+  needsWifiSecret = cfg.style == "declarative" && config.networking.wireless.enable;
 in
 {
+  imports = [ ./secrets.nix ];
+
   options.myWireless = {
 
     enable = mkOption {
@@ -32,14 +34,17 @@ in
   config = mkIf cfg.enable {
     networking.hostName = "${hostName}"; # Define your hostname.
     networking.networkmanager.enable = (cfg.style == "imperative"); # Gives nmcli and nmtui
+    sops.secrets.wifi_password = mkIf needsWifiSecret { };
+    sops.templates."wireless.conf" = mkIf needsWifiSecret {
+      content = "wifi_password=${config.sops.placeholder.wifi_password}";
+      owner = "wpa_supplicant";
+      restartUnits = [ "wpa_supplicant.service" ];
+    };
     networking.wireless = mkIf (cfg.style == "declarative") {
       allowAuxiliaryImperativeNetworks = true;
       enable = true;
-      networks = {
-        "${sops-nix.secrets.wifi_name}" = {
-          psk = "${sops-nix.secrets.wifi_password}";
-        };
-      };
+      secretsFile = config.sops.templates."wireless.conf".path;
+      networks."NOKIA-FE90".pskRaw = "ext:wifi_password";
     };
 
   };

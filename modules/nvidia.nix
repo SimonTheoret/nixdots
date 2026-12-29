@@ -15,6 +15,10 @@ in
   };
 
   config = mkIf cfg.enable {
+    # The VM has no Nvidia GPU, and qemu-vm.nix overrides `videoDrivers`.
+    virtualisation.vmVariant.myNvidia.enable = lib.mkForce false;
+    virtualisation.vmVariantWithBootLoader.myNvidia.enable = lib.mkForce false;
+
     services.xserver.videoDrivers = [ "nvidia" ];
     hardware.graphics.enable = true;
     hardware.nvidia = {

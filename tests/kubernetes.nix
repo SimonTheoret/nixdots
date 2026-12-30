@@ -1,7 +1,7 @@
 { lib, pkgs, ... }:
 
 let
-  sshKeys = import "${pkgs.path}/nixos/tests/ssh-keys.nix" pkgs;
+  sshKeys = import (pkgs.path + "/nixos/tests/ssh-keys.nix") pkgs;
   greeting = "hello from the cluster";
 
   webImage = pkgs.dockerTools.buildImage {

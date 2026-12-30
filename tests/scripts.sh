@@ -40,6 +40,11 @@ done
 check_host withSecret --target-host=server
 NIXOS_CONF=withSecret expect_failure "nh: command not found" ./switch --target-host server
 
+for forwarded in --target-host --target-host=server; do
+	NIXOS_CONF=withSecret expect_failure "Age key missing at $KEY_FILE" \
+		./switch --dry -- --option bash-prompt "$forwarded"
+done
+
 mkdir -p "$(dirname "$KEY_FILE")"
 echo "existing key" >"$KEY_FILE"
 check_host withSecret

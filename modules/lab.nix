@@ -6,7 +6,7 @@
 }:
 
 let
-  inherit (lib) mkOption mkIf optionals;
+  inherit (lib) mkEnableOption mkIf optionals;
   cfg = config.myLab;
   plane = (pkgs.callPackage ../packages/plane/plane.nix { });
   searxng = (pkgs.callPackage ../packages/searxng/searxng.nix { });
@@ -15,36 +15,11 @@ in
 {
 
   options.myLab = {
-    enable = mkOption {
-      type = lib.types.bool;
-      default = false;
-      example = true;
-      description = "Configure HomeLab";
-    };
-    plane = mkOption {
-      type = lib.types.bool;
-      default = false;
-      example = true;
-      description = "Configure Plane";
-    };
-    searxng = mkOption {
-      type = lib.types.bool;
-      default = false;
-      example = true;
-      description = "Configure Searxng";
-    };
-    appflowy = mkOption {
-      type = lib.types.bool;
-      default = false;
-      example = true;
-      description = "Configure Appflowy";
-    };
-    tailscale = mkOption {
-      type = lib.types.bool;
-      default = false;
-      example = true;
-      description = "Configure Tailscale";
-    };
+    enable = mkEnableOption "HomeLab";
+    plane = mkEnableOption "Plane";
+    searxng = mkEnableOption "Searxng";
+    appflowy = mkEnableOption "Appflowy";
+    tailscale = mkEnableOption "Tailscale";
   };
 
   config = mkIf (cfg.enable && config.myVirtualisation.enable) {

@@ -5,18 +5,13 @@
   ...
 }:
 let
-  inherit (lib) mkIf;
+  inherit (lib) mkEnableOption mkIf;
   cfg = config.myBluetooth;
 in
 {
   imports = [ ];
   options.myBluetooth = {
-    enable = pkgs.lib.mkOption {
-      type = pkgs.lib.types.bool;
-      default = false;
-      example = true;
-      description = "Activate bluetooth";
-    };
+    enable = mkEnableOption "bluetooth";
   };
 
   config = mkIf cfg.enable {

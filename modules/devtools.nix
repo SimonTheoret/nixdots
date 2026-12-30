@@ -6,32 +6,19 @@
   ...
 }:
 let
-  inherit (lib) mkOption mkIf;
+  inherit (lib) mkEnableOption mkIf;
   inherit (pkgs.lib) optionals;
   cfg = config.myDevTools;
 in
 {
   options.myDevTools = {
 
-    enable = mkOption {
-      type = lib.types.bool;
+    enable = mkEnableOption "packages used to create a development environment" // {
       default = true;
-      example = false;
-      description = "Packages used to create a development environment";
     };
 
-    kbConfigSoftware = mkOption {
-      type = lib.types.bool;
-      default = false;
-      example = true;
-      description = "Enable Bazecore for configuring a dygma keyboard";
-    };
-    drawingTools = mkOption {
-      type = lib.types.bool;
-      default = false;
-      example = true;
-      description = "Enable Draw.io and Drawy";
-    };
+    kbConfigSoftware = mkEnableOption "Bazecore for configuring a dygma keyboard";
+    drawingTools = mkEnableOption "Draw.io and Drawy";
 
   };
 

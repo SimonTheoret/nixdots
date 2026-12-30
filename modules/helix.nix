@@ -8,17 +8,12 @@
 }:
 let
   # helix-master = inputs.helix-master;
-  inherit (lib) mkOption mkIf;
+  inherit (lib) mkEnableOption mkIf;
   cfg = config.myHelix;
 in
 {
   options.myHelix = {
-    enable = mkOption {
-      type = lib.types.bool;
-      default = false;
-      example = true;
-      description = "Configure Helix for development";
-    };
+    enable = mkEnableOption "Helix for development";
   };
 
   config = mkIf cfg.enable {

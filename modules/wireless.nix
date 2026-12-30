@@ -6,7 +6,7 @@
 }:
 
 let
-  inherit (lib) mkOption mkIf;
+  inherit (lib) mkEnableOption mkOption mkIf;
   cfg = config.myWireless;
   needsWifiSecret = cfg.style == "declarative" && config.networking.wireless.enable;
 in
@@ -15,12 +15,7 @@ in
 
   options.myWireless = {
 
-    enable = mkOption {
-      type = lib.types.bool;
-      default = false;
-      example = false;
-      description = "Activate wireless configuration with NetworkManager";
-    };
+    enable = mkEnableOption "wireless configuration with NetworkManager";
     style = mkOption {
       type = lib.types.enum [
         "declarative"

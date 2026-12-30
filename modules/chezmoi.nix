@@ -5,17 +5,12 @@
   ...
 }:
 let
-  inherit (lib) mkOption mkIf;
+  inherit (lib) mkEnableOption mkIf;
   cfg = config.myChezMoi;
 in
 {
   options.myChezMoi = {
-    enable = mkOption {
-      type = lib.types.bool;
-      default = false;
-      example = true;
-      description = "Use Chezmoi to manage dotfiles";
-    };
+    enable = mkEnableOption "Chezmoi to manage dotfiles";
   };
 
   config = mkIf cfg.enable {

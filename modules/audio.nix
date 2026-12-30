@@ -6,32 +6,17 @@
 }:
 
 let
-  inherit (lib) mkOption mkIf;
+  inherit (lib) mkEnableOption mkIf;
   cfg = config.myAudio;
 in
 {
   imports = [ ];
 
   options.myAudio = {
-    guiControls = mkOption {
-      type = lib.types.bool;
-      default = false;
-      example = true;
-      description = "Use pavucontrol in a GUI to control audio. This option is set automatically if `config.myUi.useGUI=true`";
-    };
-    enable = mkOption {
-      type = lib.types.bool;
-      default = false;
-      example = true;
-      description = "Activate and configure audio.";
-    };
+    guiControls = mkEnableOption "pavucontrol to control audio in a GUI. Set automatically if `config.myUi.useGUI=true`";
+    enable = mkEnableOption "audio";
 
-    noiseCanceling = mkOption {
-      type = lib.types.bool;
-      default = false;
-      example = true;
-      description = "Activate and configure noise canceling with NoiseTorch.";
-    };
+    noiseCanceling = mkEnableOption "noise canceling with NoiseTorch";
   };
 
   config = mkIf cfg.enable {

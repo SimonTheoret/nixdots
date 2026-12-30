@@ -7,18 +7,15 @@
   ...
 }:
 let
-  inherit (lib) mkOption mkIf;
+  inherit (lib) mkEnableOption mkOption mkIf;
   cfg = config.myCommons;
   inherit userName;
 in
 {
 
   options.myCommons = {
-    enable = mkOption {
-      type = lib.types.bool;
+    enable = mkEnableOption "common functionalities of all possible configs" // {
       default = true;
-      example = false;
-      description = "Common functionalities of all possible configs. Enabled by default.";
     };
 
     firefoxResize = mkOption {
@@ -28,19 +25,9 @@ in
       description = "Modify the firefox font size by changing the `layout.css.devPixelsPerPx` value.";
     };
 
-    enableSyncthing = mkOption {
-      type = lib.types.bool;
-      default = false;
-      example = true;
-      description = "Activate syncthing";
-    };
+    enableSyncthing = mkEnableOption "syncthing";
 
-    serverNames = mkOption {
-      type = lib.types.bool;
-      default = false;
-      example = true;
-      description = "Set the names of the local cluster.";
-    };
+    serverNames = mkEnableOption "the host names of the local cluster";
   };
 
   config = mkIf cfg.enable {

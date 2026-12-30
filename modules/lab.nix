@@ -105,6 +105,7 @@ in
       database = {
         type = "sqlite3";
       };
+      settings.server.ROOT_URL = "http://192.168.18.14:3000/";
     };
     networking.firewall.allowedTCPPorts = [ ] ++ pkgs.lib.optionals (cfg.gitea) [ 3000 ];
     networking.firewall.enable = true;

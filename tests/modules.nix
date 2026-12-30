@@ -3,34 +3,29 @@
 
 let
   inherit (pkgs) lib;
+  userName = "simon";
   modulesDir = ../modules;
-  runnerFile = "giteaRunner.nix"; # Takes arguments before being a module.
-  moduleFiles = lib.remove runnerFile (lib.attrNames (builtins.readDir modulesDir));
+  moduleFiles = lib.attrNames (builtins.readDir modulesDir);
 
-  evaluateWith =
-    extraModules: settings:
+  evaluate =
+    settings:
     (inputs.nixpkgs.lib.nixosSystem {
       specialArgs = {
-        inherit inputs;
-        userName = "simon";
+        inherit inputs userName;
         hostName = "machine";
         pkgsUnstable = import inputs.nixpkgs-unstable {
           system = "x86_64-linux";
           config.allowUnfree = true;
         };
       };
-      modules =
-        map (file: modulesDir + "/${file}") moduleFiles
-        ++ extraModules
-        ++ [
-          settings
-          {
-            nixpkgs.hostPlatform = "x86_64-linux";
-            users.users.simon.isNormalUser = true;
-          }
-        ];
+      modules = map (file: modulesDir + "/${file}") moduleFiles ++ [
+        settings
+        {
+          nixpkgs.hostPlatform = "x86_64-linux";
+          users.users.${userName}.isNormalUser = true;
+        }
+      ];
     }).config;
-  evaluate = evaluateWith [ ];
 
   hasPackage = name: config: lib.elem name (map lib.getName config.environment.systemPackages);
 
@@ -67,21 +62,15 @@ let
       restarted = lib.concatMap (file: file.restartUnits) (lib.attrValues config.sops.templates);
     };
 
-  giveLabPorts =
-    virtualisation:
-    let
-      config = evaluate {
-        myVirtualisation.enable = virtualisation;
-        myLab = {
-          enable = true;
-          gitea = true;
-        };
+  isLabServiceEnabled =
+    enable:
+    (evaluate {
+      myVirtualisation = { inherit enable; };
+      myLab = {
+        enable = true;
+        tailscale = true;
       };
-    in
-    {
-      gitea = config.services.gitea.enable;
-      isPortOpen = lib.elem 3000 config.networking.firewall.allowedTCPPorts;
-    };
+    }).services.tailscale.enable;
 
   giveGuiPackages =
     useGUI:
@@ -89,28 +78,13 @@ let
       config = evaluate {
         myUi = { inherit useGUI; };
         myAudio.enable = true;
-        myEmail.enable = true;
         myDevTools.drawingTools = true;
       };
     in
     {
       firefox = config.programs.firefox.enable;
     }
-    // lib.genAttrs [ "discord" "drawio" "pavucontrol" "thunderbird-bin" ] (
-      name: hasPackage name config
-    );
-
-  giveRunners =
-    active:
-    let
-      runner = import (modulesDir + "/${runnerFile}") {
-        inherit active;
-        name = "runner";
-        token = "token";
-      };
-    in
-    lib.mapAttrs (_: instance: { inherit (instance) enable name url; })
-      (evaluateWith [ runner ] { }).services.gitea-actions-runner.instances;
+    // lib.genAttrs [ "discord" "drawio" "pavucontrol" ] (name: hasPackage name config);
 
   declarativeWifi = evaluate { myWireless.enable = true; };
 in
@@ -202,19 +176,15 @@ import ./assert-cases.nix {
       ];
     };
 
-    testGiteaOpensItsPort = {
-      expr = giveLabPorts true;
-      expected = {
-        gitea = true;
-        isPortOpen = true;
-      };
-    };
     testLabNeedsVirtualisation = {
-      expr = giveLabPorts false;
-      expected = {
-        gitea = false;
-        isPortOpen = false;
-      };
+      expr = map isLabServiceEnabled [
+        true
+        false
+      ];
+      expected = [
+        true
+        false
+      ];
     };
 
     testGuiPackages = {
@@ -229,7 +199,6 @@ import ./assert-cases.nix {
             "drawio"
             "firefox"
             "pavucontrol"
-            "thunderbird-bin"
           ])
           [
             (_: true)
@@ -237,7 +206,7 @@ import ./assert-cases.nix {
           ];
     };
 
-    testLazydockerFollowsDocker = {
+    testLazydockerInstalledIffDockerIs = {
       expr =
         map
           (
@@ -253,23 +222,6 @@ import ./assert-cases.nix {
       expected = [
         true
         false
-      ];
-    };
-
-    testGiteaRunner = {
-      expr = map giveRunners [
-        true
-        false
-      ];
-      expected = [
-        {
-          runner = {
-            enable = true;
-            name = "runner";
-            url = "http://192.168.18.14:3000";
-          };
-        }
-        { }
       ];
     };
   };

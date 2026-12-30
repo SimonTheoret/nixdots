@@ -49,10 +49,7 @@ in
   myEmacs = {
     enable = true;
   };
-  myEmail = {
-    enable = false;
-    gui = false;
-  };
+  myEmail.enable = false;
 
   myDevTools = {
     enable = true;

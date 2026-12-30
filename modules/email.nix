@@ -17,24 +17,15 @@ in
       example = true;
       description = "Setup email applications";
     };
-    gui = mkOption {
-      type = lib.types.bool;
-      default = false;
-      example = true;
-      description = "Setup email GUI applications";
-    };
   };
 
   config = mkIf cfg.enable {
-    environment.systemPackages =
-      with pkgs;
-      [
-        isync
-        msmtp
-        neomutt
-        notmuch
-        lynx
-      ]
-      ++ pkgs.lib.optionals (config.myUi.useGUI || cfg.gui) [ thunderbird-bin ];
+    environment.systemPackages = with pkgs; [
+      isync
+      msmtp
+      neomutt
+      notmuch
+      lynx
+    ];
   };
 }

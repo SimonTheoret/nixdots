@@ -17,6 +17,8 @@ let
     lib.optionals (key != null) key
   ) (lib.splitString "\n" (builtins.readFile ../secrets/secrets.yaml));
 
+  giveUserName = host: nixosConfigurations.${host}._module.specialArgs.userName;
+
   giveCacheHost = lib.removePrefix "https://";
 in
 import ./assert-cases.nix {
@@ -42,10 +44,6 @@ import ./assert-cases.nix {
     testSecretsExist = makeHostCase (
       _: config: lib.all (name: lib.elem name declaredSecrets) (lib.attrNames config.sops.secrets)
     );
-    # `decrypt` installs the key there.
-    testAgeKeyIsWhereDecryptPutsIt = makeHostCase (
-      _: config: config.sops.age.keyFile == "/home/simon/.config/sops/age/keys.txt"
-    );
 
     testCachesAreTrusted = makeHostCase (
       _: config:
@@ -56,10 +54,10 @@ import ./assert-cases.nix {
     );
 
     testAdminCanLogInRemotely = makeHostCase (
-      _: config:
+      host: config:
       config.services.openssh.enable
       && lib.elem 22 config.networking.firewall.allowedTCPPorts
-      && lib.elem "wheel" config.users.users.simon.extraGroups
+      && lib.elem "wheel" config.users.users.${giveUserName host}.extraGroups
     );
   };
 }

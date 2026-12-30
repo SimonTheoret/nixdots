@@ -16,7 +16,6 @@ in
     ../modules/commons.nix
     ../modules/cron.nix
     ../modules/devtools.nix
-    ../modules/email.nix
     ../modules/emacs.nix
     ../modules/helix.nix
     ../modules/lab.nix
@@ -50,10 +49,7 @@ in
     drawingTools = true;
   };
   myVirtualisation.enable = true;
-  myEmacs = {
-    enable = true;
-  };
-  myEmail.enable = false;
+  myEmacs.enable = false;
   myHelix = {
     enable = true;
   };

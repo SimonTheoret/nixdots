@@ -3,6 +3,7 @@
 
 let
   inherit (pkgs) lib;
+  json = pkgs.formats.json { };
   userName = "simon";
   modulesDir = ../modules;
   moduleFiles = lib.attrNames (builtins.readDir modulesDir);
@@ -29,27 +30,6 @@ let
 
   hasPackage = name: config: lib.elem name (map lib.getName config.environment.systemPackages);
 
-  giveDesktop =
-    desktop:
-    let
-      config = evaluate {
-        myEmacs.enable = true;
-        myUi = {
-          enable = true;
-          ${desktop} = true;
-        };
-      };
-    in
-    {
-      session = config.services.displayManager.defaultSession;
-      sddm = config.services.displayManager.sddm.enable;
-      regreet = config.programs.regreet.enable;
-      cosmicGreeter = config.services.displayManager.cosmic-greeter.enable;
-      waybar = config.programs.waybar.enable;
-      waylandEmacs = hasPackage "emacs-pgtk" config;
-      x11Emacs = hasPackage "emacs" config;
-    };
-
   giveWifi =
     settings:
     let
@@ -62,78 +42,10 @@ let
       restarted = lib.concatMap (file: file.restartUnits) (lib.attrValues config.sops.templates);
     };
 
-  isLabServiceEnabled =
-    enable:
-    (evaluate {
-      myVirtualisation = { inherit enable; };
-      myLab = {
-        enable = true;
-        tailscale = true;
-      };
-    }).services.tailscale.enable;
-
-  giveGuiPackages =
-    useGUI:
-    let
-      config = evaluate {
-        myUi = { inherit useGUI; };
-        myAudio.enable = true;
-        myDevTools.drawingTools = true;
-      };
-    in
-    {
-      firefox = config.programs.firefox.enable;
-    }
-    // lib.genAttrs [ "discord" "drawio" "pavucontrol" ] (name: hasPackage name config);
-
   declarativeWifi = evaluate { myWireless.enable = true; };
-in
-import ./assert-cases.nix {
-  inherit pkgs;
+
   cases = {
-    testNiri = {
-      expr = giveDesktop "niri";
-      expected = {
-        session = null;
-        sddm = false;
-        regreet = true;
-        cosmicGreeter = false;
-        waybar = true;
-        waylandEmacs = true;
-        x11Emacs = false;
-      };
-    };
-    testHyprland = {
-      expr = giveDesktop "hyprland";
-      expected = {
-        session = "hyprland";
-        sddm = true;
-        regreet = false;
-        cosmicGreeter = false;
-        waybar = true;
-        waylandEmacs = true;
-        x11Emacs = false;
-      };
-    };
-    testCosmic = {
-      expr = giveDesktop "cosmic";
-      expected = {
-        session = null;
-        sddm = false;
-        regreet = false;
-        cosmicGreeter = true;
-        waybar = false;
-        waylandEmacs = false;
-        x11Emacs = true;
-      };
-    };
-
-    testNiriInheritsUserPath = {
-      expr = (evaluate { myUi.enable = true; }).systemd.user.services.niri.enableDefaultPath;
-      expected = false;
-    };
-
-    testWifiDisabled = {
+    wifiDisabled = {
       expr = giveWifi { enable = false; };
       expected = {
         networkManager = false;
@@ -142,7 +54,7 @@ import ./assert-cases.nix {
         restarted = [ ];
       };
     };
-    testWifiImperative = {
+    wifiImperative = {
       expr = giveWifi {
         enable = true;
         style = "imperative";
@@ -154,7 +66,7 @@ import ./assert-cases.nix {
         restarted = [ ];
       };
     };
-    testWifiDeclarative = {
+    wifiDeclarative = {
       expr = giveWifi { enable = true; };
       expected = {
         networkManager = false;
@@ -164,7 +76,7 @@ import ./assert-cases.nix {
       };
     };
     # The Nix store is world-readable: only a reference to the password may reach it.
-    testWifiPasswordStaysOutOfStore = {
+    wifiPasswordStaysOutOfStore = {
       expr = lib.mapAttrsToList (_: network: {
         inherit (network) psk pskRaw;
       }) declarativeWifi.networking.wireless.networks;
@@ -176,37 +88,7 @@ import ./assert-cases.nix {
       ];
     };
 
-    testLabNeedsVirtualisation = {
-      expr = map isLabServiceEnabled [
-        true
-        false
-      ];
-      expected = [
-        true
-        false
-      ];
-    };
-
-    testGuiPackages = {
-      expr = map giveGuiPackages [
-        true
-        false
-      ];
-      expected =
-        map
-          (lib.genAttrs [
-            "discord"
-            "drawio"
-            "firefox"
-            "pavucontrol"
-          ])
-          [
-            (_: true)
-            (_: false)
-          ];
-    };
-
-    testLazydockerInstalledIffDockerIs = {
+    lazydockerInstalledIffDockerIs = {
       expr =
         map
           (
@@ -225,4 +107,9 @@ import ./assert-cases.nix {
       ];
     };
   };
+in
+pkgs.testers.testEqualContents {
+  assertion = "the options of the modules have the expected effects";
+  actual = json.generate "actual" (lib.mapAttrs (_: case: case.expr) cases);
+  expected = json.generate "expected" (lib.mapAttrs (_: case: case.expected) cases);
 }

@@ -103,6 +103,10 @@
         name = "scripts";
         src = scripts.source;
       };
+      # sops-nix fails to build a manifest whose secrets are missing from their file.
+      checks.x86_64-linux.secrets = nixpkgs.legacyPackages.x86_64-linux.linkFarm "secrets" (
+        builtins.mapAttrs (_: host: host.config.system.build.sops-nix-manifest) self.nixosConfigurations
+      );
       checks.x86_64-linux.hosts = import ./tests/hosts.nix {
         inherit (self) nixosConfigurations;
         pkgs = nixpkgs.legacyPackages.x86_64-linux;

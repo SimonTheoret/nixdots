@@ -16,18 +16,17 @@ let
       isUserAdmin = lib.elem "wheel" config.users.users.${_module.specialArgs.userName}.extraGroups;
     };
 
-  cases.testHosts = {
-    expr = lib.mapAttrs (_: giveFacts) nixosConfigurations;
-    expected = lib.mapAttrs (host: _: {
+  write = name: hosts: pkgs.writeText name (lib.generators.toPretty { } hosts);
+in
+pkgs.testers.testEqualContents {
+  assertion = "every host and its VM evaluate, and its user can administer it";
+  actual = write "actual" (lib.mapAttrs (_: giveFacts) nixosConfigurations);
+  expected = write "expected" (
+    lib.mapAttrs (host: _: {
       nixosConf = host;
       hasVm = true;
       isSshReachable = true;
       isUserAdmin = true;
-    }) nixosConfigurations;
-  };
-in
-pkgs.testers.testEqualContents {
-  assertion = "every host and its VM evaluate, and its user can administer it";
-  actual = pkgs.writeText "failures" (lib.generators.toPretty { } (lib.runTests cases));
-  expected = pkgs.writeText "no-failure" "[ ]";
+    }) nixosConfigurations
+  );
 }

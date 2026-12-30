@@ -5,17 +5,7 @@ let
     if builtins.pathExists toolchainFile then
       (pkgs.lib.importTOML toolchainFile).toolchain
     else
-      {
-        channel = "stable";
-        profile = "minimal";
-        components = [
-          "clippy"
-          "llvm-tools-preview"
-          "rust-analyzer"
-          "rust-src"
-          "rustfmt"
-        ];
-      };
+      throw "Create and track rust-toolchain.toml to select the project's Rust toolchain.";
 
   ciConfig = toolchain // {
     profile = "minimal";

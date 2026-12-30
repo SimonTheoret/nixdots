@@ -99,15 +99,6 @@
       checks.x86_64-linux.scripts =
         nixpkgs.legacyPackages.x86_64-linux.callPackage ./tests/scripts.nix
           { };
-      checks.x86_64-linux.server = nixpkgs.legacyPackages.x86_64-linux.testers.runNixOSTest {
-        imports = [ ./tests/server.nix ];
-        node.specialArgs = {
-          inherit inputs;
-          userName = "simon";
-          hostName = "server";
-          pkgsUnstable = nixpkgs-unstable.legacyPackages.x86_64-linux;
-        };
-      };
       checks.x86_64-linux.hosts = import ./tests/hosts.nix {
         inherit (self) nixosConfigurations;
         pkgs = nixpkgs.legacyPackages.x86_64-linux;

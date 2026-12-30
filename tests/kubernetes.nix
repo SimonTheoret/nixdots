@@ -188,6 +188,7 @@ in
             as_admin("install -Dm600 ${sshKeys.snakeOilPrivateKey} ~/.ssh/id_ecdsa"),
             as_admin("echo StrictHostKeyChecking=accept-new > ~/.ssh/config"),
             as_admin("kubectl config set-context other --cluster=other"),
+            as_admin("kubectl config set-credentials testlab --token=expired"),
         )
         client.wait_until_succeeds(as_admin("fetch-kubeconfig"), timeout=WAIT_LIMIT_SECONDS)
         client.succeed(

@@ -15,18 +15,20 @@ let
         config.services.openssh.enable && lib.elem 22 config.networking.firewall.allowedTCPPorts;
       isUserAdmin = lib.elem "wheel" config.users.users.${_module.specialArgs.userName}.extraGroups;
     };
-
-  write = name: hosts: pkgs.writeText name (lib.generators.toPretty { } hosts);
 in
-pkgs.testers.testEqualContents {
-  assertion = "every host and its VM evaluate, and its user can administer it";
-  actual = write "actual" (lib.mapAttrs (_: giveFacts) nixosConfigurations);
-  expected = write "expected" (
-    lib.mapAttrs (host: _: {
-      nixosConf = host;
-      hasVm = true;
-      isSshReachable = true;
-      isUserAdmin = true;
-    }) nixosConfigurations
-  );
+import ./run-tests.nix {
+  inherit pkgs;
+  name = "test-hosts";
+  cases = lib.mapAttrs' (
+    host: system:
+    lib.nameValuePair "test-${host}" {
+      expr = giveFacts system;
+      expected = {
+        nixosConf = host;
+        hasVm = true;
+        isSshReachable = true;
+        isUserAdmin = true;
+      };
+    }
+  ) nixosConfigurations;
 }

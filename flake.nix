@@ -91,5 +91,10 @@
           default = pkgs.mkShell { };
         }
       );
+
+      checks.x86_64-linux.modules = import ./tests/modules.nix {
+        inherit inputs;
+        pkgs = nixpkgs.legacyPackages.x86_64-linux;
+      };
     };
 }

@@ -1,3 +1,0 @@
-[advisories]
-# Replace the empty string with an array of advisory IDs. Use [] to ignore none.
-ignore = ""

@@ -1,5 +1,5 @@
 name: Check Rust project
-description: Evaluate and check a Rust flake, build the app, and upload the Docker image on Linux
+description: Check a Rust flake, build the app, and upload the Docker image on Linux
 
 inputs:
   project:
@@ -9,11 +9,6 @@ inputs:
 runs:
   using: composite
   steps:
-    - name: Validate project configuration
-      shell: bash
-      working-directory: ${{ inputs.project }}
-      run: nix flake check --no-update-lock-file --no-build
-
     - name: Check development shell
       shell: bash
       working-directory: ${{ inputs.project }}

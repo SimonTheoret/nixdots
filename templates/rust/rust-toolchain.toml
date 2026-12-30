@@ -1,4 +1,0 @@
-[toolchain]
-# Add channel = "<Rust version>". The flake requires this setting.
-profile = "minimal"
-components = ["clippy", "llvm-tools-preview", "rust-analyzer", "rust-src", "rustfmt"]

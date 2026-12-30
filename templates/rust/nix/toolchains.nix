@@ -2,14 +2,20 @@
 let
   toolchainFile = ../rust-toolchain.toml;
   toolchain =
-    let
-      config = if builtins.pathExists toolchainFile then pkgs.lib.importTOML toolchainFile else { };
-      settings = config.toolchain or { };
-      channel = settings.channel or null;
-    in
-    pkgs.lib.throwIfNot (
-      builtins.isString channel && channel != ""
-    ) "Set toolchain.channel in rust-toolchain.toml to the project's Rust version." settings;
+    if builtins.pathExists toolchainFile then
+      (pkgs.lib.importTOML toolchainFile).toolchain
+    else
+      {
+        channel = "stable";
+        profile = "minimal";
+        components = [
+          "clippy"
+          "llvm-tools-preview"
+          "rust-analyzer"
+          "rust-src"
+          "rustfmt"
+        ];
+      };
 
   ciConfig = toolchain // {
     profile = "minimal";

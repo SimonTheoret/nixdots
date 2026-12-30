@@ -38,28 +38,16 @@
         };
         inherit (pkgs) lib;
         inherit (pkgs.stdenv.hostPlatform) isLinux;
-        manifest =
-          lib.throwIfNot (builtins.pathExists ./Cargo.toml)
-            "Create and track Cargo.toml before building the Rust package."
-            (
-              (lib.importTOML ./Cargo.toml).package
-                or (throw "Add a [package] to Cargo.toml for the Rust application.")
-            );
-        src = builtins.seq manifest (
-          lib.throwIfNot (builtins.pathExists ./Cargo.lock)
-            "Generate and track Cargo.lock before running the Nix builds and checks."
-            (
-              lib.cleanSourceWith {
-                src = lib.cleanSource ./.;
-                filter =
-                  path: _:
-                  !builtins.elem path [
-                    (toString ./target)
-                    (toString ./.direnv)
-                  ];
-              }
-            )
-        );
+        manifest = (lib.importTOML ./Cargo.toml).package;
+        src = lib.cleanSourceWith {
+          src = lib.cleanSource ./.;
+          filter =
+            path: _:
+            !builtins.elem path [
+              (toString ./target)
+              (toString ./.direnv)
+            ];
+        };
         toolchains = import ./nix/toolchains.nix { inherit pkgs; };
 
         cargoCommands = {

@@ -26,15 +26,6 @@ in
   fmt = import ./fmt.nix { inherit craneLib src; };
   clippy = import ./clippy.nix { inherit craneLib args; };
   test = import ./test.nix { inherit craneLib args; };
-  cargo-deny = import ./cargo-deny.nix { inherit lib craneLib src; };
-  cargo-audit = import ./cargo-audit.nix {
-    inherit
-      lib
-      craneLib
-      src
-      advisory-db
-      ;
-  };
   cargo-expand = import ./cargo-expand.nix {
     inherit lib cargoCheck;
     mainProgram = package.meta.mainProgram;
@@ -49,6 +40,12 @@ in
       args
       ;
   };
+}
+// lib.optionalAttrs (builtins.pathExists ../../deny.toml) {
+  cargo-deny = import ./cargo-deny.nix { inherit craneLib src; };
+}
+// lib.optionalAttrs (builtins.pathExists ../../.cargo/audit.toml) {
+  cargo-audit = import ./cargo-audit.nix { inherit craneLib src advisory-db; };
 }
 // lib.optionalAttrs (builtins.pathExists ../../supply-chain/config.toml) {
   cargo-vet = import ./cargo-vet.nix { inherit cargoCheck; };

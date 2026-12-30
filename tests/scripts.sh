@@ -45,6 +45,8 @@ for forwarded in --target-host --target-host=server; do
 		./switch --dry -- --option bash-prompt "$forwarded"
 done
 
+expect_failure "Age key missing at $KEY_FILE" check_host withSecret --target-hostx
+
 mkdir -p "$(dirname "$KEY_FILE")"
 echo "existing key" >"$KEY_FILE"
 check_host withSecret

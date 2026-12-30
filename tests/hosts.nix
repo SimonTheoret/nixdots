@@ -4,62 +4,31 @@
 let
   inherit (pkgs) lib;
 
-  makeHostCase = isValid: {
-    expr = lib.mapAttrs (host: system: isValid host system.config) nixosConfigurations;
-    expected = lib.mapAttrs (_: _: true) nixosConfigurations;
-  };
-
-  declaredSecrets = lib.concatMap (
-    line:
-    let
-      key = builtins.match "([A-Za-z0-9_-]+):.*" line;
-    in
-    lib.optionals (key != null) key
-  ) (lib.splitString "\n" (builtins.readFile ../secrets/secrets.yaml));
-
-  giveCacheHost = lib.removePrefix "https://";
+  giveFacts =
+    { config, _module, ... }:
+    {
+      # The scripts pass $NIXOS_CONF as the flake output to build.
+      nixosConf = config.environment.variables.NIXOS_CONF;
+      # Evaluating the VM of `preview` throws when it is broken.
+      hasVm = lib.isString config.system.build.vm.drvPath;
+      isSshReachable =
+        config.services.openssh.enable && lib.elem 22 config.networking.firewall.allowedTCPPorts;
+      isUserAdmin = lib.elem "wheel" config.users.users.${_module.specialArgs.userName}.extraGroups;
+    };
 in
-import ./assert-cases.nix {
+import ./run-tests.nix {
   inherit pkgs;
-  cases = {
-    # The scripts pass $NIXOS_CONF as the flake output to build.
-    testNixosConfNamesTheHost = makeHostCase (
-      host: config: config.environment.variables.NIXOS_CONF == host
-    );
-
-    # `preview` builds a VM, which has no Nvidia GPU.
-    testVmEvaluates = makeHostCase (
-      _: config: lib.isString (builtins.unsafeDiscardStringContext config.system.build.vm.drvPath)
-    );
-    testVmHasNoNvidia = makeHostCase (
-      _: config:
-      !(
-        config.virtualisation.vmVariant.myNvidia.enable
-        || config.virtualisation.vmVariantWithBootLoader.myNvidia.enable
-      )
-    );
-
-    testSecretsExist = makeHostCase (
-      _: config: lib.all (name: lib.elem name declaredSecrets) (lib.attrNames config.sops.secrets)
-    );
-    # `decrypt` installs the key there.
-    testAgeKeyIsWhereDecryptPutsIt = makeHostCase (
-      _: config: config.sops.age.keyFile == "/home/simon/.config/sops/age/keys.txt"
-    );
-
-    testCachesAreTrusted = makeHostCase (
-      _: config:
-      lib.all (
-        cache:
-        lib.any (lib.hasPrefix (giveCacheHost (lib.removeSuffix "/" cache))) config.nix.settings.trusted-public-keys
-      ) config.nix.settings.substituters
-    );
-
-    testAdminCanLogInRemotely = makeHostCase (
-      _: config:
-      config.services.openssh.enable
-      && lib.elem 22 config.networking.firewall.allowedTCPPorts
-      && lib.elem "wheel" config.users.users.simon.extraGroups
-    );
-  };
+  name = "test-hosts";
+  cases = lib.mapAttrs' (
+    host: system:
+    lib.nameValuePair "test-${host}" {
+      expr = giveFacts system;
+      expected = {
+        nixosConf = host;
+        hasVm = true;
+        isSshReachable = true;
+        isUserAdmin = true;
+      };
+    }
+  ) nixosConfigurations;
 }

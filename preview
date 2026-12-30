@@ -2,6 +2,6 @@
 
 set -e
 
-nixos-rebuild build-vm --flake .#$NIXOS_CONF "$@"
+nixos-rebuild build-vm --flake ".#$NIXOS_CONF" "$@"
 vm=(./result/bin/run-*-vm)
 "${vm[0]}"

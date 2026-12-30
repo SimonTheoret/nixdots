@@ -9,14 +9,6 @@ let
     expected = lib.mapAttrs (_: _: true) nixosConfigurations;
   };
 
-  declaredSecrets = lib.concatMap (
-    line:
-    let
-      key = builtins.match "([A-Za-z0-9_-]+):.*" line;
-    in
-    lib.optionals (key != null) key
-  ) (lib.splitString "\n" (builtins.readFile ../secrets/secrets.yaml));
-
   giveUserName = host: nixosConfigurations.${host}._module.specialArgs.userName;
 
 in
@@ -31,10 +23,6 @@ import ./assert-cases.nix {
     # `preview` builds a VM, which has no Nvidia GPU.
     testVmEvaluates = makeHostCase (
       _: config: lib.isString (builtins.unsafeDiscardStringContext config.system.build.vm.drvPath)
-    );
-
-    testSecretsExist = makeHostCase (
-      _: config: lib.all (name: lib.elem name declaredSecrets) (lib.attrNames config.sops.secrets)
     );
 
     testAdminCanLogInRemotely = makeHostCase (

@@ -64,6 +64,7 @@ let
       networkManager = config.networking.networkmanager.enable;
       networks = lib.attrNames config.networking.wireless.networks;
       secrets = lib.attrNames config.sops.secrets;
+      restarted = lib.concatMap (file: file.restartUnits) (lib.attrValues config.sops.templates);
     };
 
   giveLabPorts =
@@ -164,6 +165,7 @@ import ./assert-cases.nix {
         networkManager = false;
         networks = [ ];
         secrets = [ ];
+        restarted = [ ];
       };
     };
     testWifiImperative = {
@@ -175,6 +177,7 @@ import ./assert-cases.nix {
         networkManager = true;
         networks = [ ];
         secrets = [ ];
+        restarted = [ ];
       };
     };
     testWifiDeclarative = {
@@ -183,6 +186,7 @@ import ./assert-cases.nix {
         networkManager = false;
         networks = [ "NOKIA-FE90" ];
         secrets = [ "wifi_password" ];
+        restarted = [ "wpa_supplicant.service" ];
       };
     };
     # The Nix store is world-readable: only a reference to the password may reach it.

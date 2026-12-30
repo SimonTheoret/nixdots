@@ -481,15 +481,16 @@
       "locked": {
         "lastModified": 1781760219,
         "narHash": "sha256-Di1caLcEHyNUuNSPxwxJGfOvtvq9wUq9HlFJBTOA+J8=",
-        "ref": "refs/heads/main",
+        "ref": "refs/pull/5/head",
         "rev": "3e69b94c88fe4a96820811600958ba9f6907eec9",
         "revCount": 25,
         "type": "git",
-        "url": "https://codeberg.org/IceShuttle/niri-wallpaper"
+        "url": "https://codeberg.org/vyn/niri-wallpaper"
       },
       "original": {
+        "ref": "refs/pull/5/head",
         "type": "git",
-        "url": "https://codeberg.org/IceShuttle/niri-wallpaper"
+        "url": "https://codeberg.org/vyn/niri-wallpaper"
       }
     },
     "nixpkgs": {

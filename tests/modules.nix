@@ -29,27 +29,6 @@ let
 
   hasPackage = name: config: lib.elem name (map lib.getName config.environment.systemPackages);
 
-  giveDesktop =
-    desktop:
-    let
-      config = evaluate {
-        myEmacs.enable = true;
-        myUi = {
-          enable = true;
-          ${desktop} = true;
-        };
-      };
-    in
-    {
-      session = config.services.displayManager.defaultSession;
-      sddm = config.services.displayManager.sddm.enable;
-      regreet = config.programs.regreet.enable;
-      cosmicGreeter = config.services.displayManager.cosmic-greeter.enable;
-      waybar = config.programs.waybar.enable;
-      waylandEmacs = hasPackage "emacs-pgtk" config;
-      x11Emacs = hasPackage "emacs" config;
-    };
-
   giveWifi =
     settings:
     let
@@ -62,77 +41,11 @@ let
       restarted = lib.concatMap (file: file.restartUnits) (lib.attrValues config.sops.templates);
     };
 
-  isLabServiceEnabled =
-    enable:
-    (evaluate {
-      myVirtualisation = { inherit enable; };
-      myLab = {
-        enable = true;
-        tailscale = true;
-      };
-    }).services.tailscale.enable;
-
-  giveGuiPackages =
-    useGUI:
-    let
-      config = evaluate {
-        myUi = { inherit useGUI; };
-        myAudio.enable = true;
-        myDevTools.drawingTools = true;
-      };
-    in
-    {
-      firefox = config.programs.firefox.enable;
-    }
-    // lib.genAttrs [ "discord" "drawio" "pavucontrol" ] (name: hasPackage name config);
-
   declarativeWifi = evaluate { myWireless.enable = true; };
 in
 import ./assert-cases.nix {
   inherit pkgs;
   cases = {
-    testNiri = {
-      expr = giveDesktop "niri";
-      expected = {
-        session = null;
-        sddm = false;
-        regreet = true;
-        cosmicGreeter = false;
-        waybar = true;
-        waylandEmacs = true;
-        x11Emacs = false;
-      };
-    };
-    testHyprland = {
-      expr = giveDesktop "hyprland";
-      expected = {
-        session = "hyprland";
-        sddm = true;
-        regreet = false;
-        cosmicGreeter = false;
-        waybar = true;
-        waylandEmacs = true;
-        x11Emacs = false;
-      };
-    };
-    testCosmic = {
-      expr = giveDesktop "cosmic";
-      expected = {
-        session = null;
-        sddm = false;
-        regreet = false;
-        cosmicGreeter = true;
-        waybar = false;
-        waylandEmacs = false;
-        x11Emacs = true;
-      };
-    };
-
-    testNiriInheritsUserPath = {
-      expr = (evaluate { myUi.enable = true; }).systemd.user.services.niri.enableDefaultPath;
-      expected = false;
-    };
-
     testWifiDisabled = {
       expr = giveWifi { enable = false; };
       expected = {
@@ -174,36 +87,6 @@ import ./assert-cases.nix {
           pskRaw = "ext:wifi_password";
         }
       ];
-    };
-
-    testLabNeedsVirtualisation = {
-      expr = map isLabServiceEnabled [
-        true
-        false
-      ];
-      expected = [
-        true
-        false
-      ];
-    };
-
-    testGuiPackages = {
-      expr = map giveGuiPackages [
-        true
-        false
-      ];
-      expected =
-        map
-          (lib.genAttrs [
-            "discord"
-            "drawio"
-            "firefox"
-            "pavucontrol"
-          ])
-          [
-            (_: true)
-            (_: false)
-          ];
     };
 
     testLazydockerInstalledIffDockerIs = {

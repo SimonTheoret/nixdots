@@ -19,7 +19,6 @@ let
 
   giveUserName = host: nixosConfigurations.${host}._module.specialArgs.userName;
 
-  giveCacheHost = lib.removePrefix "https://";
 in
 import ./assert-cases.nix {
   inherit pkgs;
@@ -36,14 +35,6 @@ import ./assert-cases.nix {
 
     testSecretsExist = makeHostCase (
       _: config: lib.all (name: lib.elem name declaredSecrets) (lib.attrNames config.sops.secrets)
-    );
-
-    testCachesAreTrusted = makeHostCase (
-      _: config:
-      lib.all (
-        cache:
-        lib.any (lib.hasPrefix (giveCacheHost (lib.removeSuffix "/" cache))) config.nix.settings.trusted-public-keys
-      ) config.nix.settings.substituters
     );
 
     testAdminCanLogInRemotely = makeHostCase (

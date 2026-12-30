@@ -112,7 +112,10 @@ in
     control = clusterNode;
     worker1 = clusterNode;
     worker2 = clusterNode;
-    client = makeMachine { client.enable = true; };
+    client = makeMachine {
+      client.enable = true;
+      client.clusterName = "testlab";
+    };
   };
 
   testScript = { nodes, ... }: ''
@@ -184,7 +187,7 @@ in
         )
         client.wait_until_succeeds(as_admin("fetch-kubeconfig"))
         client.succeed(
-            as_admin("kubectl config current-context") + " | grep -x homelab",
+            as_admin("kubectl config current-context") + " | grep -x testlab",
             as_admin("kubectl config get-contexts other"),
         )
 

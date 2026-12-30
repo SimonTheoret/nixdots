@@ -92,35 +92,32 @@ let
 
   printAdminKubeconfig = pkgs.writeShellApplication {
     name = "print-admin-kubeconfig";
-    runtimeInputs = [
-      config.services.kubernetes.package
-      pkgs.jq
-    ];
-    # Upstream's names, `local` and `cluster-admin`, hide behind the same names in `~/.kube/config`.
-    text = ''
-      kubectl --kubeconfig /etc/kubernetes/cluster-admin.kubeconfig config view --raw --flatten -o json |
-        jq '(.clusters, .users, .contexts)[].name = "homelab"
-          | .contexts[].context = { cluster: "homelab", user: "homelab" }
-          | ."current-context" = "homelab"'
-    '';
+    runtimeInputs = [ config.services.kubernetes.package ];
+    text = "kubectl --kubeconfig /etc/kubernetes/cluster-admin.kubeconfig config view --raw --flatten -o json";
   };
 
+  fetchedKubeconfig = "$HOME/.kube/${cfg.client.clusterName}.yaml";
   fetchKubeconfig = pkgs.writeShellApplication {
     name = "fetch-kubeconfig";
     runtimeInputs = [
+      pkgs.jq
       pkgs.kubectl
       pkgs.openssh
     ];
     text = ''
       umask 077
       mkdir -p "$HOME/.kube"
-      partial=$(mktemp "$HOME/.kube/homelab.XXXXXX")
+      partial=$(mktemp "${fetchedKubeconfig}.XXXXXX")
       trap 'rm -f "$partial"' EXIT
-      ssh ${controlPlaneName} sudo -n print-admin-kubeconfig >"$partial"
-      # Without `~/.kube/config`, kubectl also saves other clusters in `homelab`.
-      merged=$(KUBECONFIG="$partial:$HOME/.kube/homelab" kubectl config view --raw)
+      # Upstream's names, `local` and `cluster-admin`, hide behind the same names in `~/.kube/config`.
+      ssh ${controlPlaneName} sudo -n print-admin-kubeconfig |
+        jq --arg name ${cfg.client.clusterName} '(.clusters, .users, .contexts)[].name = $name
+          | .contexts[].context = { cluster: $name, user: $name }
+          | ."current-context" = $name' >"$partial"
+      # Without `~/.kube/config`, kubectl also saves other clusters in the fetched file.
+      merged=$(KUBECONFIG="$partial:${fetchedKubeconfig}" kubectl config view --raw)
       echo "$merged" >"$partial"
-      mv "$partial" "$HOME/.kube/homelab"
+      mv "$partial" "${fetchedKubeconfig}"
     '';
   };
 in
@@ -135,6 +132,11 @@ in
     client.enable = lib.mkEnableOption ''
       the tools to administer the cluster from this machine, whose credentials expire within
       30 days: run `fetch-kubeconfig` again when kubectl asks you to log in'';
+    client.clusterName = mkOption {
+      type = types.strMatching "[-a-z0-9]+";
+      default = "homelab";
+      description = "Local name of the cluster, its user and its context in the kubeconfig of this machine.";
+    };
   };
 
   config = lib.mkMerge [
@@ -289,7 +291,7 @@ in
         pkgs.k9s
         fetchKubeconfig
       ];
-      environment.sessionVariables.KUBECONFIG = "$HOME/.kube/config:$HOME/.kube/homelab";
+      environment.sessionVariables.KUBECONFIG = "$HOME/.kube/config:${fetchedKubeconfig}";
     })
   ];
 }

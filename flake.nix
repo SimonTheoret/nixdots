@@ -82,6 +82,10 @@
         ];
       };
 
+      checks.x86_64-linux.kubernetes-inventory = import ./tests/kubernetes-inventory.nix {
+        inherit nixpkgs;
+      };
+
       devShells = forAllSystems (
         system:
         let

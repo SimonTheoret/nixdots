@@ -24,12 +24,6 @@ in
     ../modules/helix.nix
     ../modules/lab.nix
     ../modules/light.nix
-    (import ../modules/giteaRunner.nix {
-      active = true;
-      name = "GiteaSlowRunner";
-      token = "test token";
-      serverUrl = "http://192.168.18.14:3000";
-    })
     ../modules/nixconf.nix
     ../modules/nvidia.nix
     ../modules/nvim.nix
@@ -60,11 +54,7 @@ in
   myNeovim = {
     enable = true;
   };
-  myLab = {
-    enable = true;
-    gitea = true;
-    giteaRunner = true;
-  };
+  myLab.enable = true;
   myBootLoader.enable = true;
   myUi.enable = false;
   myWireless.enable = true;

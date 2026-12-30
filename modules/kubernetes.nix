@@ -1,0 +1,235 @@
+{
+  config,
+  lib,
+  pkgs,
+  ...
+}:
+
+let
+  inherit (lib) mkOption mkIf types;
+  cfg = config.myKubernetes;
+
+  apiServerPort = 6443;
+  kubeletPort = config.services.kubernetes.kubelet.port;
+  certificateIssuerPort = config.services.cfssl.port;
+  flannelVxlanPort = 8472;
+
+  nodeName = lib.toLower config.networking.hostName;
+  controlPlaneNames = lib.attrNames (
+    lib.filterAttrs (_: node: node.role == "controlPlane") cfg.nodes
+  );
+  controlPlaneName = lib.head controlPlaneNames;
+  # The fallback only lets evaluation reach the assertion about a missing node.
+  thisNode =
+    cfg.nodes.${nodeName} or {
+      address = "0.0.0.0";
+      role = "worker";
+    };
+  isControlPlane = thisNode.role == "controlPlane";
+
+  ipv4Octet = "(25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])";
+  ipv4Address = types.strMatching "(${ipv4Octet}[.]){3}${ipv4Octet}";
+
+  issuerDir = config.services.cfssl.dataDir;
+  issuerRenewalSeconds = 90 * 24 * 60 * 60;
+  podTokenKey = "${config.services.kubernetes.dataDir}/pod-token-key.pem";
+  # Docker adopts a containerd that listens on the default path, and loses its own images.
+  containerdSocket = "/run/containerd/kubernetes.sock";
+  systemCertificates = lib.filterAttrs (
+    _: certificate: lib.hasPrefix "system:" certificate.CN
+  ) config.services.kubernetes.pki.certs;
+
+  nodeType = types.submodule {
+    options = {
+      address = mkOption {
+        type = ipv4Address;
+        example = "192.168.18.20";
+        description = "Static LAN IPv4 address of the node.";
+      };
+      role = mkOption {
+        type = types.enum [
+          "controlPlane"
+          "worker"
+        ];
+        description = ''
+          Manages the cluster or runs its workload. Moving the control plane starts an empty cluster:
+          delete `/var/lib/{cfssl,etcd,kubernetes/secrets}` on every node, switch, reboot, join again.
+        '';
+      };
+    };
+  };
+
+  openPortTo =
+    sources: protocol: port:
+    lib.concatMapStrings (source: ''
+      iptables -A nixos-fw -p ${protocol} -s ${source} --dport ${toString port} -j nixos-fw-accept
+    '') sources;
+  # In a chain that NixOS rebuilds, and before kube-proxy translates the address of a service.
+  dropOutsideTrafficTo = lib.concatMapStrings (network: ''
+    iptables -t mangle -I nixos-fw-rpfilter ! -s ${podNetwork} -d ${network} -j DROP
+  '');
+  nodeAddresses = lib.mapAttrsToList (_: node: node.address) cfg.nodes;
+  podNetwork = config.services.kubernetes.clusterCidr;
+  clusterNetworks = [
+    podNetwork
+    config.services.kubernetes.apiserver.serviceClusterIpRange
+  ];
+  anyIpv4 = "0.0.0.0/0";
+  giveSubnet =
+    prefixLength: address:
+    let
+      number = lib.foldl' (sum: octet: sum * 256 + lib.toInt octet) 0 (lib.splitString "." address);
+      size = lib.foldl' (product: _: product * 2) 1 (lib.range 1 (32 - prefixLength));
+    in
+    number / size;
+  isInNetwork =
+    network: address:
+    let
+      parts = lib.splitString "/" network;
+      prefixLength = lib.toInt (lib.last parts);
+    in
+    giveSubnet prefixLength address == giveSubnet prefixLength (lib.head parts);
+in
+{
+  options.myKubernetes = {
+    nodes = mkOption {
+      type = types.attrsOf nodeType;
+      default = { };
+      description = "Every node of the cluster, by host name.";
+    };
+    node.enable = lib.mkEnableOption "this machine as the cluster node named after its host name";
+  };
+
+  config = lib.mkMerge [
+    (mkIf cfg.node.enable {
+      assertions = [
+        {
+          # The certificate issuer of services.kubernetes only supports one.
+          assertion = lib.length controlPlaneNames == 1;
+          message = "myKubernetes.nodes must contain exactly one control plane.";
+        }
+        {
+          assertion = lib.any (node: node.role == "worker") (lib.attrValues cfg.nodes);
+          message = "myKubernetes.nodes must contain a worker: the control plane runs no workload.";
+        }
+        {
+          assertion = lib.allUnique nodeAddresses;
+          message = "myKubernetes.nodes must have distinct addresses.";
+        }
+        {
+          assertion = !lib.any (network: lib.any (isInNetwork network) nodeAddresses) clusterNetworks;
+          message = "myKubernetes.nodes must have addresses outside the networks of pods and services, ${toString clusterNetworks}.";
+        }
+        {
+          # Kubernetes refuses the capitals and underscores that networking.hostName allows.
+          assertion = lib.all (name: builtins.match "[a-z0-9]([-a-z0-9]*[a-z0-9])?" name != null) (
+            lib.attrNames cfg.nodes
+          );
+          message = "myKubernetes.nodes must have names made of lowercase letters, digits and dashes.";
+        }
+        {
+          assertion = cfg.nodes ? ${nodeName};
+          message = "myKubernetes.nodes must contain this machine, ${nodeName}.";
+        }
+      ];
+
+      networking.hosts = lib.mapAttrs' (name: node: lib.nameValuePair node.address [ name ]) cfg.nodes;
+    })
+
+    (mkIf cfg.node.enable {
+      assertions = [
+        {
+          assertion = config.swapDevices == [ ] && !config.zramSwap.enable;
+          message = "The kubelet of ${nodeName} does not start with swap enabled.";
+        }
+        {
+          assertion =
+            config.networking.firewall.enable && config.networking.firewall.checkReversePath != false;
+          message = "The pods of ${nodeName} are open to the LAN without networking.firewall and its checkReversePath.";
+        }
+      ];
+
+      services.kubernetes = {
+        easyCerts = true;
+        roles = [ (if isControlPlane then "master" else "node") ];
+        masterAddress = controlPlaneName;
+        apiserverAddress = "https://${controlPlaneName}:${toString apiServerPort}";
+        kubelet = {
+          hostname = nodeName;
+          nodeIp = thisNode.address;
+          containerRuntimeEndpoint = "unix://${containerdSocket}";
+          # For the metrics of containers, which ignore the endpoint above.
+          extraOpts = "--containerd=${containerdSocket}";
+        };
+        flannel.openFirewallPorts = false;
+      };
+      services.flannel.iface = thisNode.address;
+      virtualisation.containerd.settings.grpc.address = containerdSocket;
+      # For `ctr`, which loads images before the kubelet starts.
+      systemd.services.kubelet.environment.CONTAINERD_ADDRESS = containerdSocket;
+
+      # Upstream requests the common name as a host too. cfssl drops one like `system:kube-proxy`,
+      # so certmgr reissues the certificate at every check and restarts the services that use it.
+      # In `request`, the last definition of an attribute wins.
+      services.certmgr.specs = lib.mapAttrs (_: certificate: {
+        request = lib.mkAfter { inherit (certificate) hosts; };
+      }) systemCertificates;
+
+      networking.dhcpcd.denyInterfaces = [ "veth*" ];
+      networking.firewall.extraCommands =
+        openPortTo (nodeAddresses ++ [ podNetwork ]) "tcp" kubeletPort
+        + openPortTo nodeAddresses "udp" flannelVxlanPort
+        # A node routes for the LAN and for its Docker containers, but pods and services trust their peers.
+        + dropOutsideTrafficTo clusterNetworks;
+      # Otherwise the check of the reverse path accepts an unused pod address from the LAN.
+      networking.localCommands = "ip route replace blackhole ${podNetwork}";
+    })
+
+    (mkIf (cfg.node.enable && isControlPlane) {
+      services.kubernetes.apiserver = {
+        advertiseAddress = thisNode.address;
+        securePort = apiServerPort;
+        # Otherwise an open watch delays every stop by 60 s.
+        extraOpts = "--shutdown-send-retry-after=true";
+        serviceAccountKeyFile = podTokenKey;
+        serviceAccountSigningKeyFile = podTokenKey;
+      };
+      services.kubernetes.controllerManager.serviceAccountKeyFile = podTokenKey;
+      # Upstream signs with a key that certmgr replaces, which revokes the token of every pod.
+      systemd.services.kube-apiserver.preStart = ''
+        if [ ! -s ${podTokenKey} ]; then
+          umask 077
+          ${lib.getExe pkgs.openssl} genrsa -out ${podTokenKey}.partial 2048
+          mv ${podTokenKey}.partial ${podTokenKey}
+        fi
+      '';
+      # Otherwise etcd stops first and the API server hangs until it is killed.
+      systemd.services.kube-apiserver.after = [ "etcd.service" ];
+
+      # IPv4 only: a home router may route inbound IPv6 from the internet.
+      networking.firewall.extraCommands =
+        openPortTo [ anyIpv4 ] "tcp" apiServerPort + openPortTo nodeAddresses "tcp" certificateIssuerPort;
+
+      # These endpoints ignore the join token: `newcert` gives cluster-admin to any pod.
+      services.cfssl.disable = "sign,newcert,newkey,init_ca,gencrl,scan,scaninfo,certinfo,bundle,certadd,/";
+
+      # Upstream creates the issuer's own one-year certificate once and never replaces it.
+      systemd.services.cfssl.preStart = lib.mkBefore ''
+        openssl=${lib.getExe pkgs.openssl}
+        if ! "$openssl" pkey -noout -in ${issuerDir}/cfssl-key.pem ||
+          ! "$openssl" x509 -noout -checkend ${toString issuerRenewalSeconds} -in ${issuerDir}/cfssl.pem ||
+          ! "$openssl" x509 -noout -checkhost ${controlPlaneName} -in ${issuerDir}/cfssl.pem; then
+          rm -f ${issuerDir}/cfssl.pem ${issuerDir}/cfssl-key.pem
+        fi
+      '';
+      # The default of 100 ms gives up after five quick failures.
+      systemd.services.cfssl.serviceConfig.RestartSec = 10;
+      systemd.services.cfssl-renewal = {
+        description = "Restart cfssl so that it renews its own certificate";
+        startAt = "weekly";
+        serviceConfig.Type = "oneshot";
+        script = "systemctl restart cfssl.service";
+      };
+    })
+  ];
+}

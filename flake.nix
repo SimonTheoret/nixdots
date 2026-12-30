@@ -98,6 +98,10 @@
         inherit inputs;
         pkgs = nixpkgs.legacyPackages.x86_64-linux;
       };
+      checks.x86_64-linux.kubernetes-inventory = import ./tests/kubernetes-inventory.nix {
+        inherit nixpkgs;
+        pkgs = nixpkgs.legacyPackages.x86_64-linux;
+      };
       checks.x86_64-linux.scripts = nixpkgs.legacyPackages.x86_64-linux.testers.shellcheck {
         name = "scripts";
         src = scripts.source;

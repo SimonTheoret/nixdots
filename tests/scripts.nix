@@ -2,8 +2,10 @@
 {
   lib,
   runCommand,
+  gnupg,
   nix,
   shellcheck,
+  util-linux,
 }:
 
 let
@@ -28,8 +30,10 @@ in
 runCommand "test-scripts"
   {
     nativeBuildInputs = [
+      gnupg
       nix
       shellcheck
+      util-linux
     ];
   }
   ''

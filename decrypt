@@ -15,8 +15,9 @@ if ! command -v gpg >/dev/null 2>&1; then
 	failure "gpg must be installed and in the \$PATH."
 fi
 
+umask 077
 mkdir -p "$DIR"
 unset -v password
 set +o allexport
 IFS= read -rsp 'Password:' password </dev/tty
-gpg --batch -d --passphrase "$password" --output "$DEST" "$SRC"
+gpg --batch -d --passphrase-fd 0 --output "$DEST" "$SRC" <<<"$password"

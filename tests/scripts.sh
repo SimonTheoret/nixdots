@@ -47,3 +47,10 @@ check_host withSecret
 # decrypt never overwrites a key.
 expect_failure "File $KEY_FILE already exists" ./decrypt
 [[ $(<"$KEY_FILE") == "existing key" ]]
+
+# decrypt asks for the passphrase on the terminal, and only the owner can read the key.
+rm "$KEY_FILE"
+gpg --batch --symmetric --passphrase "a passphrase" --output key.gpg <<<"decrypted key"
+script --quiet --return --command ./decrypt /dev/null <<<"a passphrase"
+[[ $(<"$KEY_FILE") == "decrypted key" ]]
+[[ $(stat --format=%a "$KEY_FILE") == 600 ]]

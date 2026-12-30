@@ -3,33 +3,28 @@
 
 let
   inherit (pkgs) lib;
+  json = pkgs.formats.json { };
 
-  makeHostCase = isValid: {
-    expr = lib.mapAttrs (host: system: isValid host system.config) nixosConfigurations;
-    expected = lib.mapAttrs (_: _: true) nixosConfigurations;
-  };
-
-  giveUserName = host: nixosConfigurations.${host}._module.specialArgs.userName;
-
+  giveFacts =
+    { config, _module, ... }:
+    {
+      # The scripts pass $NIXOS_CONF as the flake output to build.
+      nixosConf = config.environment.variables.NIXOS_CONF;
+      hasVm = lib.isString config.system.build.vm.drvPath;
+      isSshReachable =
+        config.services.openssh.enable && lib.elem 22 config.networking.firewall.allowedTCPPorts;
+      isUserAdmin = lib.elem "wheel" config.users.users.${_module.specialArgs.userName}.extraGroups;
+    };
 in
-import ./assert-cases.nix {
-  inherit pkgs;
-  cases = {
-    # The scripts pass $NIXOS_CONF as the flake output to build.
-    testNixosConfNamesTheHost = makeHostCase (
-      host: config: config.environment.variables.NIXOS_CONF == host
-    );
-
-    # `preview` builds a VM, which has no Nvidia GPU.
-    testVmEvaluates = makeHostCase (
-      _: config: lib.isString (builtins.unsafeDiscardStringContext config.system.build.vm.drvPath)
-    );
-
-    testAdminCanLogInRemotely = makeHostCase (
-      host: config:
-      config.services.openssh.enable
-      && lib.elem 22 config.networking.firewall.allowedTCPPorts
-      && lib.elem "wheel" config.users.users.${giveUserName host}.extraGroups
-    );
-  };
+pkgs.testers.testEqualContents {
+  assertion = "every host can be built, previewed and administered";
+  actual = json.generate "actual" (lib.mapAttrs (_: giveFacts) nixosConfigurations);
+  expected = json.generate "expected" (
+    lib.mapAttrs (host: _: {
+      nixosConf = host;
+      hasVm = true;
+      isSshReachable = true;
+      isUserAdmin = true;
+    }) nixosConfigurations
+  );
 }

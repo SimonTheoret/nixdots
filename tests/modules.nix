@@ -3,6 +3,7 @@
 
 let
   inherit (pkgs) lib;
+  json = pkgs.formats.json { };
   userName = "simon";
   modulesDir = ../modules;
   moduleFiles = lib.attrNames (builtins.readDir modulesDir);
@@ -42,11 +43,9 @@ let
     };
 
   declarativeWifi = evaluate { myWireless.enable = true; };
-in
-import ./assert-cases.nix {
-  inherit pkgs;
+
   cases = {
-    testWifiDisabled = {
+    wifiDisabled = {
       expr = giveWifi { enable = false; };
       expected = {
         networkManager = false;
@@ -55,7 +54,7 @@ import ./assert-cases.nix {
         restarted = [ ];
       };
     };
-    testWifiImperative = {
+    wifiImperative = {
       expr = giveWifi {
         enable = true;
         style = "imperative";
@@ -67,7 +66,7 @@ import ./assert-cases.nix {
         restarted = [ ];
       };
     };
-    testWifiDeclarative = {
+    wifiDeclarative = {
       expr = giveWifi { enable = true; };
       expected = {
         networkManager = false;
@@ -77,7 +76,7 @@ import ./assert-cases.nix {
       };
     };
     # The Nix store is world-readable: only a reference to the password may reach it.
-    testWifiPasswordStaysOutOfStore = {
+    wifiPasswordStaysOutOfStore = {
       expr = lib.mapAttrsToList (_: network: {
         inherit (network) psk pskRaw;
       }) declarativeWifi.networking.wireless.networks;
@@ -89,7 +88,7 @@ import ./assert-cases.nix {
       ];
     };
 
-    testLazydockerInstalledIffDockerIs = {
+    lazydockerInstalledIffDockerIs = {
       expr =
         map
           (
@@ -108,4 +107,9 @@ import ./assert-cases.nix {
       ];
     };
   };
+in
+pkgs.testers.testEqualContents {
+  assertion = "the options of the modules have the expected effects";
+  actual = json.generate "actual" (lib.mapAttrs (_: case: case.expr) cases);
+  expected = json.generate "expected" (lib.mapAttrs (_: case: case.expected) cases);
 }

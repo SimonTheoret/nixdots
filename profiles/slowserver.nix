@@ -19,7 +19,6 @@ in
     ../modules/cron.nix
     ../modules/devtools.nix
     ../modules/virtualization.nix
-    ../modules/email.nix
     ../modules/emacs.nix
     ../modules/helix.nix
     ../modules/lab.nix
@@ -40,7 +39,6 @@ in
   myEmacs = {
     enable = false;
   };
-  myEmail.enable = false;
   myDevTools = {
     enable = true;
     kbConfigSoftware = true;

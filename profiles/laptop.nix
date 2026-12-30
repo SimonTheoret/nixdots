@@ -16,7 +16,6 @@ in
     ../modules/commons.nix
     ../modules/cron.nix
     ../modules/devtools.nix
-    ../modules/email.nix
     ../modules/emacs.nix
     ../modules/helix.nix
     ../modules/lab.nix
@@ -53,7 +52,6 @@ in
   myEmacs = {
     enable = true;
   };
-  myEmail.enable = false;
   myHelix = {
     enable = true;
   };

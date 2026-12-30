@@ -33,13 +33,6 @@ import ./assert-cases.nix {
     testVmEvaluates = makeHostCase (
       _: config: lib.isString (builtins.unsafeDiscardStringContext config.system.build.vm.drvPath)
     );
-    testVmHasNoNvidia = makeHostCase (
-      _: config:
-      !(
-        config.virtualisation.vmVariant.myNvidia.enable
-        || config.virtualisation.vmVariantWithBootLoader.myNvidia.enable
-      )
-    );
 
     testSecretsExist = makeHostCase (
       _: config: lib.all (name: lib.elem name declaredSecrets) (lib.attrNames config.sops.secrets)

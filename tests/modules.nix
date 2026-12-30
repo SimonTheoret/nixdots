@@ -3,6 +3,7 @@
 
 let
   inherit (pkgs) lib;
+  userName = "simon";
   modulesDir = ../modules;
   moduleFiles = lib.attrNames (builtins.readDir modulesDir);
 
@@ -10,8 +11,7 @@ let
     settings:
     (inputs.nixpkgs.lib.nixosSystem {
       specialArgs = {
-        inherit inputs;
-        userName = "simon";
+        inherit inputs userName;
         hostName = "machine";
         pkgsUnstable = import inputs.nixpkgs-unstable {
           system = "x86_64-linux";
@@ -22,7 +22,7 @@ let
         settings
         {
           nixpkgs.hostPlatform = "x86_64-linux";
-          users.users.simon.isNormalUser = true;
+          users.users.${userName}.isNormalUser = true;
         }
       ];
     }).config;
@@ -206,7 +206,7 @@ import ./assert-cases.nix {
           ];
     };
 
-    testLazydockerFollowsDocker = {
+    testLazydockerInstalledIffDockerIs = {
       expr =
         map
           (

@@ -96,5 +96,9 @@
         inherit inputs;
         pkgs = nixpkgs.legacyPackages.x86_64-linux;
       };
+      checks.x86_64-linux.hosts = import ./tests/hosts.nix {
+        inherit (self) nixosConfigurations;
+        pkgs = nixpkgs.legacyPackages.x86_64-linux;
+      };
     };
 }

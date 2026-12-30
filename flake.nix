@@ -8,7 +8,7 @@
     hyprland.url = "github:hyprwm/Hyprland";
     helix-master.url = "github:helix-editor/helix/master";
     helix-master.inputs.nixpkgs.follows = "nixpkgs-unstable";
-    niri-wallpaper.url = "git+https://codeberg.org/IceShuttle/niri-wallpaper";
+    niri-wallpaper.url = "git+https://codeberg.org/vyn/niri-wallpaper?ref=refs/pull/5/head";
     sops-nix.url = "github:Mic92/sops-nix";
     sops-nix.inputs.nixpkgs.follows = "nixpkgs";
   };

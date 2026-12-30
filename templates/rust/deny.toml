@@ -1,0 +1,8 @@
+[bans]
+wildcards = "deny"
+allow-wildcard-paths = true
+
+[sources]
+unknown-registry = "deny"
+# Replace the empty string with "deny", "warn", or "allow" for unknown Git sources.
+unknown-git = ""

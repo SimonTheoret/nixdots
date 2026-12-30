@@ -1,21 +1,5 @@
 {
   "nodes": {
-    "advisory-db": {
-      "flake": false,
-      "locked": {
-        "lastModified": 1798584606,
-        "narHash": "sha256-GSaqDxUpb4IJ/3ewNYDXtM1pJQwjPBG08z9moC9HJAk=",
-        "owner": "RustSec",
-        "repo": "advisory-db",
-        "rev": "55fbfd28e673c42dbf029e5ad0271f8b8c68d22f",
-        "type": "github"
-      },
-      "original": {
-        "owner": "RustSec",
-        "repo": "advisory-db",
-        "type": "github"
-      }
-    },
     "crane": {
       "locked": {
         "lastModified": 1787326676,
@@ -68,7 +52,6 @@
     },
     "root": {
       "inputs": {
-        "advisory-db": "advisory-db",
         "crane": "crane",
         "flake-utils": "flake-utils",
         "nixpkgs": "nixpkgs",

@@ -30,6 +30,7 @@
         "x86_64-linux"
         "aarch64-darwin"
       ];
+      scripts = nixpkgs.legacyPackages.x86_64-linux.callPackage ./packages/scripts/scripts.nix { };
     in
     {
 
@@ -91,9 +92,15 @@
         }
       );
 
+      packages.x86_64-linux = scripts.commands;
+
       checks.x86_64-linux.modules = import ./tests/modules.nix {
         inherit inputs;
         pkgs = nixpkgs.legacyPackages.x86_64-linux;
+      };
+      checks.x86_64-linux.scripts = nixpkgs.legacyPackages.x86_64-linux.testers.shellcheck {
+        name = "scripts";
+        src = scripts.source;
       };
       checks.x86_64-linux.hosts = import ./tests/hosts.nix {
         inherit (self) nixosConfigurations;

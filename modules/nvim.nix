@@ -5,17 +5,12 @@
   ...
 }:
 let
-  inherit (lib) mkOption mkIf;
+  inherit (lib) mkEnableOption mkIf;
   cfg = config.myNeovim;
 in
 {
   options.myNeovim = {
-    enable = mkOption {
-      type = lib.types.bool;
-      default = false;
-      example = true;
-      description = "Configure Neovim for development";
-    };
+    enable = mkEnableOption "Neovim for development";
   };
 
   config = mkIf cfg.enable {

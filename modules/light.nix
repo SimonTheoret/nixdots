@@ -6,17 +6,12 @@
 }:
 
 let
-  inherit (lib) mkOption mkIf;
+  inherit (lib) mkEnableOption mkIf;
   cfg = config.myLight;
 in
 {
   options.myLight = {
-    enable = mkOption {
-      type = lib.types.bool;
-      default = false;
-      example = true;
-      description = "Activate backlight control with light";
-    };
+    enable = mkEnableOption "backlight control with light";
   };
   config = mkIf cfg.enable {
     environment.systemPackages = with pkgs; [

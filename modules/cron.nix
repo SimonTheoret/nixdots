@@ -4,17 +4,12 @@
   ...
 }:
 let
-  inherit (lib) mkOption mkIf;
+  inherit (lib) mkEnableOption mkIf;
   cfg = config.myCron;
 in
 {
   options.myCron = {
-    enable = mkOption {
-      type = lib.types.bool;
-      default = false;
-      example = true;
-      description = "Configure cronjobs";
-    };
+    enable = mkEnableOption "cronjobs";
   };
 
   config = mkIf cfg.enable {

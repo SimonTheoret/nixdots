@@ -5,17 +5,12 @@
   ...
 }:
 let
-  inherit (lib) mkOption mkIf;
+  inherit (lib) mkEnableOption mkIf;
   cfg = config.myEmacs;
 in
 {
   options.myEmacs = {
-    enable = mkOption {
-      type = lib.types.bool;
-      default = false;
-      example = true;
-      description = "Configure Emacs for development";
-    };
+    enable = mkEnableOption "Emacs for development";
   };
 
   config = mkIf cfg.enable {

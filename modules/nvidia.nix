@@ -1,17 +1,12 @@
 { config, lib, ... }:
 
 let
-  inherit (lib) mkOption mkIf;
+  inherit (lib) mkEnableOption mkIf;
   cfg = config.myNvidia;
 in
 {
   options.myNvidia = {
-    enable = mkOption {
-      type = lib.types.bool;
-      default = false;
-      example = true;
-      description = "Use Nvidia drivers.";
-    };
+    enable = mkEnableOption "Nvidia drivers";
   };
 
   config = mkIf cfg.enable {

@@ -6,18 +6,13 @@
 }:
 
 let
-  inherit (lib) mkOption mkIf;
+  inherit (lib) mkEnableOption mkIf;
   cfg = config.myVirtualisation;
 in
 {
   options.myVirtualisation = {
 
-    enable = mkOption {
-      type = lib.types.bool;
-      default = false;
-      example = true;
-      description = "Configure Docker, Docker-Compose and Podman";
-    };
+    enable = mkEnableOption "Docker, Docker-Compose and Podman";
   };
 
   config = mkIf cfg.enable {

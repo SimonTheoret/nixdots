@@ -5,17 +5,12 @@
   ...
 }:
 let
-  inherit (lib) mkOption mkIf;
+  inherit (lib) mkEnableOption mkIf;
   cfg = config.mySpotify;
 in
 {
   options.mySpotify = {
-    enable = mkOption {
-      type = lib.types.bool;
-      default = false;
-      example = true;
-      description = "activate spotify";
-    };
+    enable = mkEnableOption "spotify";
   };
 
   config = mkIf cfg.enable {

@@ -6,17 +6,14 @@
 }:
 
 let
-  inherit (lib) mkOption mkIf;
+  inherit (lib) mkEnableOption mkIf;
   cfg = config.myBootLoader;
 in
 {
   options = {
     myBootLoader = {
-      enable = mkOption {
-        type = lib.types.bool;
+      enable = mkEnableOption "the systemd-boot bootloader" // {
         default = true;
-        example = false;
-        description = "Configure Systemd bootloader";
       };
     };
 

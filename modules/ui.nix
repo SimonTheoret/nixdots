@@ -7,55 +7,20 @@
 }:
 
 let
-  inherit (lib) mkOption mkIf;
+  inherit (lib) mkEnableOption mkIf;
   cfg = config.myUi;
   wallpaper = pkgs.callPackage ../packages/wallpaper/wallpaper.nix { };
 in
 {
   options.myUi = {
-    enable = mkOption {
-      type = lib.types.bool;
-      default = false;
-      example = true;
-      description = "Configure the UI. Can activate i3WM, monitor configuration and specify if in a GUI environment";
-    };
-    i3WM = mkOption {
-      type = lib.types.bool;
-      default = false;
-      example = true;
-      description = "Configure i3WM";
-    };
-    hyprland = mkOption {
-      type = lib.types.bool;
-      default = false;
-      example = true;
-      description = "Configure HyprlandWM";
-    };
-    niri = mkOption {
-      type = lib.types.bool;
-      default = false;
-      example = true;
-      description = "Configure Niri";
-    };
-    cosmic = mkOption {
-      type = lib.types.bool;
-      default = false;
-      example = true;
-      description = "Configure Cosmic";
-    };
+    enable = mkEnableOption "the UI. Can activate i3WM, monitor configuration and specify if in a GUI environment";
+    i3WM = mkEnableOption "i3WM";
+    hyprland = mkEnableOption "HyprlandWM";
+    niri = mkEnableOption "Niri";
+    cosmic = mkEnableOption "Cosmic";
 
-    monitorsConfig = mkOption {
-      type = lib.types.bool;
-      default = false;
-      example = true;
-      description = "Use Autorandr to configure specific monitors.";
-    };
-    useGUI = mkOption {
-      type = lib.types.bool;
-      default = false;
-      example = true;
-      description = "Does the current system supports a GUI";
-    };
+    monitorsConfig = mkEnableOption "Autorandr to configure specific monitors";
+    useGUI = mkEnableOption "GUI applications";
   };
 
   config = mkIf cfg.enable {

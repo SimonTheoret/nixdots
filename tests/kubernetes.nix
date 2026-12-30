@@ -316,5 +316,11 @@ in
             f"curl -kfsS -H 'Authorization: Bearer {account_token}' https://control:{API_SERVER_PORT}/api",
             timeout=180,
         )
+
+    with subtest("The recovered cluster schedules new pods"):
+        client.succeed(
+            as_admin("kubectl run new --image=web:test --restart=Never -- true"),
+            as_admin("kubectl wait pod/new --for=jsonpath={.status.phase}=Succeeded --timeout=300s"),
+        )
   '';
 }

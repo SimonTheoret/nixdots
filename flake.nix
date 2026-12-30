@@ -31,6 +31,7 @@
         "x86_64-darwin"
         "aarch64-darwin"
       ];
+      scripts = nixpkgs.legacyPackages.x86_64-linux.callPackage ./packages/scripts/scripts.nix { };
     in
     {
 
@@ -91,6 +92,8 @@
           default = pkgs.mkShell { };
         }
       );
+
+      packages.x86_64-linux = scripts.commands;
 
       checks.x86_64-linux.modules = import ./tests/modules.nix {
         inherit inputs;

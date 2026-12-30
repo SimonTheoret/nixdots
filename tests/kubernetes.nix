@@ -136,6 +136,7 @@ in
     CLIENT_ADDRESS = "${nodes.client.networking.primaryIPAddress}"
     UNUSED_POD_ADDRESS = "10.1.200.1"
     SHUTDOWN_LIMIT_SECONDS = 45
+    WAIT_LIMIT_SECONDS = 300
     POD_NETWORK = "${nodes.control.services.kubernetes.clusterCidr}"
     SERVICE_NETWORK = "${nodes.control.services.kubernetes.apiserver.serviceClusterIpRange}"
     SECRETS = "${nodes.control.services.kubernetes.secretsPath}"
@@ -161,38 +162,43 @@ in
             boot_id = node.succeed("cat /proc/sys/kernel/random/boot_id").strip()
             client.wait_until_succeeds(
                 as_admin(f"kubectl get node {node.name} -o jsonpath={shlex.quote(NODE_STATUS)}")
-                + f" | grep -x '{boot_id} True'"
+                + f" | grep -x '{boot_id} True'",
+                timeout=WAIT_LIMIT_SECONDS,
             )
-        client.wait_until_succeeds(as_admin(FETCH_PAGE) + " | grep '${greeting}'")
+        client.wait_until_succeeds(
+            as_admin(FETCH_PAGE) + " | grep '${greeting}'", timeout=WAIT_LIMIT_SECONDS
+        )
 
 
     start_all()
 
     with subtest("Workers join with the token of the control plane"):
-        control.wait_for_file(TOKEN)
-        control.wait_for_open_port(API_SERVER_PORT)
+        control.wait_for_file(TOKEN, timeout=WAIT_LIMIT_SECONDS)
+        control.wait_for_open_port(API_SERVER_PORT, timeout=WAIT_LIMIT_SECONDS)
         token = control.succeed(f"cat {TOKEN}").strip()
         for worker in WORKERS:
-            worker.wait_for_unit("multi-user.target")
+            worker.wait_for_unit("multi-user.target", timeout=WAIT_LIMIT_SECONDS)
             # The join script needs the authority, which the worker fetches after it creates the token.
-            worker.wait_until_succeeds(f"test -s {SECRETS}/ca.pem")
+            worker.wait_until_succeeds(f"test -s {SECRETS}/ca.pem", timeout=WAIT_LIMIT_SECONDS)
             worker.succeed(f"echo {token} | nixos-kubernetes-node-join")
 
     with subtest("An administrator gets cluster access over SSH"):
-        client.wait_for_unit("multi-user.target")
+        client.wait_for_unit("multi-user.target", timeout=WAIT_LIMIT_SECONDS)
         client.succeed(
             as_admin("install -Dm600 ${sshKeys.snakeOilPrivateKey} ~/.ssh/id_ecdsa"),
             as_admin("echo StrictHostKeyChecking=accept-new > ~/.ssh/config"),
             as_admin("kubectl config set-context other --cluster=other"),
         )
-        client.wait_until_succeeds(as_admin("fetch-kubeconfig"))
+        client.wait_until_succeeds(as_admin("fetch-kubeconfig"), timeout=WAIT_LIMIT_SECONDS)
         client.succeed(
             as_admin("kubectl config current-context") + " | grep -x testlab",
             as_admin("kubectl config get-contexts other"),
         )
 
     with subtest("Pods reach a service on another worker by name"):
-        client.wait_until_succeeds(as_admin("kubectl apply -f ${manifests}"))
+        client.wait_until_succeeds(
+            as_admin("kubectl apply -f ${manifests}"), timeout=WAIT_LIMIT_SECONDS
+        )
         wait_for_cluster()
 
     with subtest("The control plane runs no workload"):
@@ -217,7 +223,8 @@ in
             node.succeed("systemctl restart certmgr")
             node.wait_until_succeeds(
                 "journalctl _SYSTEMD_INVOCATION_ID=$(systemctl show certmgr -P InvocationID)"
-                f" | grep -c 'Next check' | grep -x $(ls {SECRETS}/*-key.pem | wc -l)"
+                f" | grep -c 'Next check' | grep -x $(ls {SECRETS}/*-key.pem | wc -l)",
+                timeout=WAIT_LIMIT_SECONDS,
             )
             t.assertEqual(checksums, node.succeed(f"md5sum {SECRETS}/*.pem"))
 
@@ -239,7 +246,7 @@ in
                 f"{openssl} x509 -noout -checkend $((90 * 86400)) -in {ISSUER_CERTIFICATE}",
                 f"{openssl} x509 -noout -checkhost control -in {ISSUER_CERTIFICATE}",
             )
-            control.wait_for_open_port(ISSUER_PORT)
+            control.wait_for_open_port(ISSUER_PORT, timeout=WAIT_LIMIT_SECONDS)
 
     with subtest("The certificate issuer outlasts a disk that refuses writes"):
         control.succeed(f"rm {ISSUER_KEY}", "chattr +i ${nodes.control.services.cfssl.dataDir}")
@@ -278,7 +285,8 @@ in
     with subtest("The kubelet reports the metrics of a container by name"):
         client.wait_until_succeeds(
             as_admin("kubectl get --raw /api/v1/nodes/worker1/proxy/metrics/cadvisor")
-            + " | grep 'container=\"web\"'"
+            + " | grep 'container=\"web\"'",
+            timeout=WAIT_LIMIT_SECONDS,
         )
 
     with subtest("Docker keeps its own containerd, which holds its images"):
@@ -302,7 +310,7 @@ in
         for node in [control, *WORKERS]:
             node.start()
         wait_for_cluster()
-        control.wait_for_file(f"{SECRETS}/service-account-key.pem")
+        control.wait_for_file(f"{SECRETS}/service-account-key.pem", timeout=WAIT_LIMIT_SECONDS)
         client.wait_until_succeeds(
             f"curl -kfsS -H 'Authorization: Bearer {account_token}' https://control:{API_SERVER_PORT}/api",
             timeout=180,

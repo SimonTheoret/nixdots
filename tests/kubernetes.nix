@@ -122,13 +122,13 @@ in
     import shlex
     import time
 
-    API_SERVER_PORT = 6443
-    ISSUER_PORT = 8888
-    KUBELET_PORT = 10250
+    API_SERVER_PORT = ${toString nodes.control.services.kubernetes.apiserver.securePort}
+    ISSUER_PORT = ${toString nodes.control.services.cfssl.port}
+    KUBELET_PORT = ${toString nodes.control.services.kubernetes.kubelet.port}
     FLANNEL_PORT = 8472
     ISSUER = f"https://${nodes.control.networking.primaryIPAddress}:{ISSUER_PORT}/api/v1/cfssl"
-    ISSUER_CERTIFICATE = "/var/lib/cfssl/cfssl.pem"
-    ISSUER_KEY = "/var/lib/cfssl/cfssl-key.pem"
+    ISSUER_CERTIFICATE = "${nodes.control.services.cfssl.tlsCert}"
+    ISSUER_KEY = "${nodes.control.services.cfssl.tlsKey}"
     API_SERVER_IPV6 = "${nodes.control.networking.primaryIPv6Address}"
     WORKERS = [worker1, worker2]
     WORKER1_ADDRESS = "${nodes.worker1.networking.primaryIPAddress}"
@@ -138,7 +138,7 @@ in
     SHUTDOWN_LIMIT_SECONDS = 45
     POD_NETWORK = "${nodes.control.services.kubernetes.clusterCidr}"
     SERVICE_NETWORK = "${nodes.control.services.kubernetes.apiserver.serviceClusterIpRange}"
-    SECRETS = "/var/lib/kubernetes/secrets"
+    SECRETS = "${nodes.control.services.kubernetes.secretsPath}"
     TOKEN = f"{SECRETS}/apitoken.secret"
     FETCH_PAGE = "kubectl exec probe -- wget -T 5 -qO- http://web.default.svc.cluster.local"
     NODE_STATUS = '{.status.nodeInfo.bootID} {.status.conditions[?(@.type=="Ready")].status}'
@@ -242,9 +242,9 @@ in
             control.wait_for_open_port(ISSUER_PORT)
 
     with subtest("The certificate issuer outlasts a disk that refuses writes"):
-        control.succeed(f"rm {ISSUER_KEY}", "chattr +i /var/lib/cfssl")
+        control.succeed(f"rm {ISSUER_KEY}", "chattr +i ${nodes.control.services.cfssl.dataDir}")
         control.execute("systemctl restart cfssl")
-        control.succeed("sleep 5", "chattr -i /var/lib/cfssl")
+        control.succeed("sleep 5", "chattr -i ${nodes.control.services.cfssl.dataDir}")
         control.wait_for_open_port(ISSUER_PORT, timeout=45)
 
     with subtest("Only the API server is reachable from outside the cluster"):

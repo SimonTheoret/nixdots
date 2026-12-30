@@ -114,7 +114,7 @@ let
         jq --arg name ${cfg.client.clusterName} '(.clusters, .users, .contexts)[].name = $name
           | .contexts[].context = { cluster: $name, user: $name }
           | ."current-context" = $name' >"$partial"
-      # Without `~/.kube/config`, kubectl also saves other clusters in the fetched file.
+      # Keep the other clusters of this file: kubectl saves them here if `~/.kube/config` is missing.
       merged=$(KUBECONFIG="$partial:${fetchedKubeconfig}" kubectl config view --raw)
       echo "$merged" >"$partial"
       mv "$partial" "${fetchedKubeconfig}"

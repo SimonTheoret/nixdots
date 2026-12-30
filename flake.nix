@@ -82,10 +82,6 @@
         ];
       };
 
-      checks.x86_64-linux.kubernetes-inventory = import ./tests/kubernetes-inventory.nix {
-        inherit nixpkgs;
-      };
-
       devShells = forAllSystems (
         system:
         let
@@ -100,6 +96,10 @@
 
       checks.x86_64-linux.modules = import ./tests/modules.nix {
         inherit inputs;
+        pkgs = nixpkgs.legacyPackages.x86_64-linux;
+      };
+      checks.x86_64-linux.kubernetes-inventory = import ./tests/kubernetes-inventory.nix {
+        inherit nixpkgs;
         pkgs = nixpkgs.legacyPackages.x86_64-linux;
       };
       checks.x86_64-linux.scripts = nixpkgs.legacyPackages.x86_64-linux.testers.shellcheck {

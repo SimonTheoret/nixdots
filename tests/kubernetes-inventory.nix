@@ -1,9 +1,8 @@
-# Checks at evaluation that a valid inventory reaches every machine and that others are rejected.
-{ nixpkgs }:
+# Unit tests of the inventory of `myKubernetes`: a valid one reaches every machine, others are rejected.
+{ nixpkgs, pkgs }:
 
 let
-  inherit (nixpkgs) lib;
-  pkgs = nixpkgs.legacyPackages.x86_64-linux;
+  inherit (pkgs) lib;
 
   control = {
     address = "10.9.0.1";
@@ -14,6 +13,7 @@ let
     role = "worker";
   };
   valid = { inherit control worker; };
+  unusedAddress = "10.9.0.3";
   giveNodesWithWorkerAt =
     address:
     valid
@@ -23,92 +23,135 @@ let
       };
     };
 
-  giveConfig =
+  evaluate =
     nodes: settings:
-    let
-      machine = lib.nixosSystem {
-        modules = [
-          ../modules/kubernetes.nix
-          settings
-          {
-            nixpkgs.hostPlatform = "x86_64-linux";
-            networking.hostName = lib.mkDefault "worker";
-            myKubernetes = {
-              inherit nodes;
-              node.enable = true;
-            };
-          }
-        ];
-      };
-    in
-    machine.config;
-  giveFailures =
-    nodes: settings:
-    map (failed: failed.message) (
-      lib.filter (check: !check.assertion) (giveConfig nodes settings).assertions
-    );
+    (nixpkgs.lib.nixosSystem {
+      modules = [
+        ../modules/kubernetes.nix
+        settings
+        {
+          nixpkgs.hostPlatform = "x86_64-linux";
+          system.stateVersion = lib.trivial.release;
+          networking.hostName = lib.mkDefault "worker";
+          # NixOS rejects a machine that cannot boot.
+          boot.loader.grub.enable = false;
+          fileSystems."/" = {
+            device = "/dev/sda";
+            fsType = "ext4";
+          };
+          myKubernetes = {
+            inherit nodes;
+            node.enable = true;
+          };
+        }
+      ];
+    }).config;
 
-  isRejectedFor =
-    reason: nodes: settings:
-    lib.any (lib.hasInfix reason) (giveFailures nodes settings);
-  isWorkerRejectedAt = address: isRejectedFor "outside" (giveNodesWithWorkerAt address) { };
-  findsNodes =
-    settings:
-    let
-      inherit ((giveConfig valid settings).networking) hosts;
-    in
-    hosts.${control.address} or [ ] == [ "control" ] && hosts.${worker.address} or [ ] == [ "worker" ];
-  isNameRejected =
-    name:
-    isRejectedFor "lowercase" (
-      valid
-      // {
-        ${name} = worker // {
-          address = "10.9.0.3";
-        };
-      }
-    ) { };
-  isAddressRejected =
+  # Extracts of the messages of the module.
+  reasons = {
+    controlPlane = "exactly one control plane";
+    worker = "contain a worker";
+    duplicate = "distinct addresses";
+    network = "outside the networks";
+    name = "lowercase";
+    machine = "contain this machine";
+    swap = "swap enabled";
+    firewall = "open to the LAN";
+  };
+  # Keeps the whole message of an unexpected failure.
+  giveReason =
+    message: lib.findFirst (reason: lib.hasInfix reason message) message (lib.attrValues reasons);
+  giveRejections =
+    nodes: settings:
+    map (failed: giveReason failed.message) (
+      lib.filter (check: !check.assertion) (evaluate nodes settings).assertions
+    );
+  isAddressAccepted =
     address:
-    !(builtins.tryEval (builtins.deepSeq (giveFailures (giveNodesWithWorkerAt address) { }) null))
+    (builtins.tryEval (evaluate (giveNodesWithWorkerAt address) { }).myKubernetes.nodes.worker.address)
     .success;
 
-  results = {
-    valid = !(isRejectedFor "myKubernetes" valid { } || isRejectedFor "swap" valid { });
-    nodeFindsNodes = findsNodes { };
-    noControlPlane = isRejectedFor "exactly one" { inherit worker; } { };
-    noWorker = isRejectedFor "a worker" { inherit control; } { networking.hostName = "control"; };
-    twoControlPlanes = isRejectedFor "exactly one" (
+  giveCase = nodes: settings: expected: {
+    expr = giveRejections nodes settings;
+    inherit expected;
+  };
+  giveWorkerCase = address: giveCase (giveNodesWithWorkerAt address) { };
+  giveNameCase =
+    name:
+    lib.nameValuePair "testNodeName-${name}" (
+      giveCase (
+        valid
+        // {
+          ${name} = worker // {
+            address = unusedAddress;
+          };
+        }
+      ) { } [ reasons.name ]
+    );
+  giveAddressCase =
+    expected: address:
+    lib.nameValuePair "testAddress-${address}" {
+      expr = isAddressAccepted address;
+      inherit expected;
+    };
+in
+import ./run-tests.nix {
+  inherit pkgs;
+  name = "test-kubernetes-inventory";
+  cases = {
+    testValid = giveCase valid { } [ ];
+    testNodeFindsNodes = {
+      expr = lib.getAttrs [ control.address worker.address ] (evaluate valid { }).networking.hosts;
+      expected = {
+        ${control.address} = [ "control" ];
+        ${worker.address} = [ "worker" ];
+      };
+    };
+
+    testNoControlPlane = giveCase { inherit worker; } { } [ reasons.controlPlane ];
+    testTwoControlPlanes = giveCase (
       valid
       // {
         other = control // {
-          address = "10.9.0.3";
+          address = unusedAddress;
         };
       }
-    ) { };
-    duplicateAddress = isRejectedFor "distinct" (valid // { other = worker; }) { };
-    inPodNetwork = isWorkerRejectedAt "10.1.255.254";
-    inServiceNetwork = isWorkerRejectedAt "10.0.0.1";
-    besideClusterNetworks = !(isWorkerRejectedAt "10.0.1.0" || isWorkerRejectedAt "10.2.0.0");
-    missingMachine = isRejectedFor "contain this machine" valid { networking.hostName = "ghost"; };
-    capitalInHostName = !(isRejectedFor "myKubernetes" valid { networking.hostName = "Worker"; });
-    swap = isRejectedFor "swap" valid { swapDevices = [ { device = "/dev/sdz"; } ]; };
-    zram = isRejectedFor "swap" valid { zramSwap.enable = true; };
-    noReversePathCheck = isRejectedFor "open to the LAN" valid {
-      networking.firewall.checkReversePath = false;
-    };
-    noFirewall = isRejectedFor "open to the LAN" valid { networking.firewall.enable = false; };
-  }
-  // lib.genAttrs [ "Other" "other_node" "-other" "other.lan" ] isNameRejected
-  // lib.genAttrs [
-    "worker.lan"
-    "10.9.0.0/16"
-    "fd00::2"
-    "10.9.0.256"
-    "10.9.0.02"
-  ] isAddressRejected;
+    ) { } [ reasons.controlPlane ];
+    testNoWorker = giveCase { inherit control; } { networking.hostName = "control"; } [
+      reasons.worker
+    ];
+    testDuplicateAddress = giveCase (valid // { other = worker; }) { } [ reasons.duplicate ];
 
-  failed = lib.attrNames (lib.filterAttrs (_: passed: !passed) results);
-in
-assert lib.assertMsg (failed == [ ]) "Failed inventory cases: ${toString failed}";
-pkgs.emptyFile
+    testInPodNetwork = giveWorkerCase "10.1.255.254" [ reasons.network ];
+    testInServiceNetwork = giveWorkerCase "10.0.0.1" [ reasons.network ];
+    testAfterServiceNetwork = giveWorkerCase "10.0.1.0" [ ];
+    testAfterPodNetwork = giveWorkerCase "10.2.0.0" [ ];
+
+    testMissingMachine = giveCase valid { networking.hostName = "ghost"; } [ reasons.machine ];
+    testCapitalInHostName = giveCase valid { networking.hostName = "Worker"; } [ ];
+
+    testSwap = giveCase valid { swapDevices = [ { device = "/dev/sdz"; } ]; } [ reasons.swap ];
+    testZram = giveCase valid { zramSwap.enable = true; } [ reasons.swap ];
+    testNoReversePathCheck = giveCase valid { networking.firewall.checkReversePath = false; } [
+      reasons.firewall
+    ];
+    testNoFirewall = giveCase valid { networking.firewall.enable = false; } [ reasons.firewall ];
+  }
+  // lib.listToAttrs (
+    map giveNameCase [
+      "Other"
+      "other_node"
+      "-other"
+      "other.lan"
+    ]
+    # `tryEval` hides why an address fails, so a valid one must pass the same way.
+    ++ [ (giveAddressCase true worker.address) ]
+    ++ map (giveAddressCase false) [
+      "worker.lan"
+      "10.9.0.0/16"
+      "fd00::2"
+      "10.9.0.256"
+      "10.9.0.02"
+    ]
+  );
+}

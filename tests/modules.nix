@@ -46,7 +46,7 @@ let
   declarativeWifi = evaluate { myWireless.enable = true; };
 
   cases = {
-    testWifiDisabled = {
+    wifiDisabled = {
       expr = giveWifi { enable = false; };
       expected = {
         networkManager = false;
@@ -55,7 +55,7 @@ let
         isRestartedOnChange = false;
       };
     };
-    testWifiImperative = {
+    wifiImperative = {
       expr = giveWifi {
         enable = true;
         style = "imperative";
@@ -67,7 +67,7 @@ let
         isRestartedOnChange = false;
       };
     };
-    testWifiDeclarative = {
+    wifiDeclarative = {
       expr = giveWifi { enable = true; };
       expected = {
         networkManager = false;
@@ -77,14 +77,14 @@ let
       };
     };
     # The Nix store is world-readable: only references to passwords may reach it.
-    testWifiPasswordsStayOutOfStore = {
+    wifiPasswordsStayOutOfStore = {
       expr = lib.filterAttrs (
         _: network: network.psk != null || !(network.pskRaw == null || lib.hasPrefix "ext:" network.pskRaw)
       ) declarativeWifi.networking.wireless.networks;
       expected = { };
     };
 
-    testLazydockerInstalledIffDockerIs = {
+    lazydockerInstalledIffDockerIs = {
       expr =
         map
           (
@@ -103,9 +103,12 @@ let
       ];
     };
   };
+
+  write =
+    name: field: pkgs.writeText name (lib.generators.toPretty { } (lib.mapAttrs (_: field) cases));
 in
 pkgs.testers.testEqualContents {
   assertion = "the options of the modules have the expected effects";
-  actual = pkgs.writeText "failures" (lib.generators.toPretty { } (lib.runTests cases));
-  expected = pkgs.writeText "no-failure" "[ ]";
+  actual = write "actual" (case: case.expr);
+  expected = write "expected" (case: case.expected);
 }

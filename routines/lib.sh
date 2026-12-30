@@ -18,8 +18,8 @@ require_host_age_key() {
 	shift
 	local arg
 	for arg in "$@"; do
-		[[ "$arg" != -- ]] || break
-		[[ "$arg" != --target-host && "$arg" != --target-host=* ]] || return 0
+		if [[ "$arg" == -- ]]; then break; fi
+		if [[ "$arg" == --target-host || "$arg" == --target-host=* ]]; then return 0; fi
 	done
 
 	local key_file

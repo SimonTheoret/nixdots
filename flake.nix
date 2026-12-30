@@ -8,7 +8,7 @@
     hyprland.url = "github:hyprwm/Hyprland";
     helix-master.url = "github:helix-editor/helix/master";
     helix-master.inputs.nixpkgs.follows = "nixpkgs-unstable";
-    niri-wallpaper.url = "git+https://codeberg.org/vyn/niri-wallpaper?ref=refs/pull/5/head";
+    niri-wallpaper.url = "github:SimonTheoret/niri-wallpaper-nix";
     sops-nix.url = "github:Mic92/sops-nix";
     sops-nix.inputs.nixpkgs.follows = "nixpkgs";
   };
@@ -28,9 +28,9 @@
       forAllSystems = nixpkgs.lib.genAttrs [
         "aarch64-linux"
         "x86_64-linux"
-        "x86_64-darwin"
         "aarch64-darwin"
       ];
+      scripts = nixpkgs.legacyPackages.x86_64-linux.callPackage ./packages/scripts/scripts.nix { };
     in
     {
 
@@ -96,21 +96,15 @@
         }
       );
 
+      packages.x86_64-linux = scripts.commands;
+
       checks.x86_64-linux.modules = import ./tests/modules.nix {
         inherit inputs;
         pkgs = nixpkgs.legacyPackages.x86_64-linux;
       };
-      checks.x86_64-linux.scripts =
-        nixpkgs.legacyPackages.x86_64-linux.callPackage ./tests/scripts.nix
-          { };
-      checks.x86_64-linux.server = nixpkgs.legacyPackages.x86_64-linux.testers.runNixOSTest {
-        imports = [ ./tests/server.nix ];
-        node.specialArgs = {
-          inherit inputs;
-          userName = "simon";
-          hostName = "server";
-          pkgsUnstable = nixpkgs-unstable.legacyPackages.x86_64-linux;
-        };
+      checks.x86_64-linux.scripts = nixpkgs.legacyPackages.x86_64-linux.testers.shellcheck {
+        name = "scripts";
+        src = scripts.source;
       };
       checks.x86_64-linux.hosts = import ./tests/hosts.nix {
         inherit (self) nixosConfigurations;

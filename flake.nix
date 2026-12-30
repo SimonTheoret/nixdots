@@ -99,9 +99,10 @@
         inherit inputs;
         pkgs = nixpkgs.legacyPackages.x86_64-linux;
       };
-      checks.x86_64-linux.scripts =
-        nixpkgs.legacyPackages.x86_64-linux.callPackage ./tests/scripts.nix
-          { };
+      checks.x86_64-linux.scripts = nixpkgs.legacyPackages.x86_64-linux.testers.shellcheck {
+        name = "scripts";
+        src = scripts.source;
+      };
       checks.x86_64-linux.hosts = import ./tests/hosts.nix {
         inherit (self) nixosConfigurations;
         pkgs = nixpkgs.legacyPackages.x86_64-linux;

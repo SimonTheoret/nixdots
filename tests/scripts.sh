@@ -36,6 +36,10 @@ for guarded in "check_host withSecret" "./boot" "./switch" "./bootstrap withSecr
 	NIXOS_CONF=withSecret expect_failure "Age key missing at $KEY_FILE" $guarded
 done
 
+# A remote deployment gets past the key check, up to the missing nh.
+check_host withSecret --target-host=server
+NIXOS_CONF=withSecret expect_failure "nh: command not found" ./switch --target-host server
+
 mkdir -p "$(dirname "$KEY_FILE")"
 echo "existing key" >"$KEY_FILE"
 check_host withSecret

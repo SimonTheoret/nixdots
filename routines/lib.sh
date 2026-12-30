@@ -11,9 +11,16 @@ require_age_key() {
 	[[ -f "$key_file" ]] || failure "Age key missing at ${key_file}. Run ./decrypt first."
 }
 
-# Hosts that declare no sops secret need no key.
+# Args: host, then the `nh` arguments.
+# Hosts that declare no sops secret need no key. A remote deployment reads the key on the target, not here.
 require_host_age_key() {
 	local host=${1:?"Specify the Host/Specialization"}
+	shift
+	local arg
+	for arg in "$@"; do
+		[[ "$arg" != --target-host && "$arg" != --target-host=* ]] || return 0
+	done
+
 	local key_file
 	key_file=$(nix --extra-experimental-features "nix-command flakes" eval --raw \
 		".#nixosConfigurations.${host}.config.sops" \

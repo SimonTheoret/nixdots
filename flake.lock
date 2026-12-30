@@ -479,17 +479,17 @@
         "nixpkgs": "nixpkgs_2"
       },
       "locked": {
-        "lastModified": 1781760219,
-        "narHash": "sha256-Di1caLcEHyNUuNSPxwxJGfOvtvq9wUq9HlFJBTOA+J8=",
-        "ref": "refs/heads/main",
-        "rev": "3e69b94c88fe4a96820811600958ba9f6907eec9",
-        "revCount": 25,
-        "type": "git",
-        "url": "https://codeberg.org/IceShuttle/niri-wallpaper"
+        "lastModified": 1798600373,
+        "narHash": "sha256-o3+ILnskBoVWBC7V0tJcnlC6TZAZkDnabeSOC6zqqWA=",
+        "owner": "SimonTheoret",
+        "repo": "niri-wallpaper-nix",
+        "rev": "34f9d14d40a1f19c96ae8e3e132c18bd997180a7",
+        "type": "github"
       },
       "original": {
-        "type": "git",
-        "url": "https://codeberg.org/IceShuttle/niri-wallpaper"
+        "owner": "SimonTheoret",
+        "repo": "niri-wallpaper-nix",
+        "type": "github"
       }
     },
     "nixpkgs": {

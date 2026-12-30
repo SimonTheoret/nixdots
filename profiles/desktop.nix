@@ -16,7 +16,6 @@ in
     ../modules/commons.nix
     ../modules/cron.nix
     ../modules/devtools.nix
-    ../modules/email.nix
     ../modules/emacs.nix
     ../modules/helix.nix
     ../modules/lab.nix
@@ -46,13 +45,7 @@ in
     enableSyncthing = false;
   };
   myCron.enable = false;
-  myEmacs = {
-    enable = true;
-  };
-  myEmail = {
-    enable = false;
-    gui = false;
-  };
+  myEmacs.enable = false;
 
   myDevTools = {
     enable = true;

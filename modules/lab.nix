@@ -2,7 +2,6 @@
   pkgs,
   lib,
   config,
-  serverName ? null,
   ...
 }:
 
@@ -46,18 +45,6 @@ in
       example = true;
       description = "Configure Tailscale";
     };
-    gitea = mkOption {
-      type = lib.types.bool;
-      default = false;
-      example = true;
-      description = "Configure Gitea";
-    };
-    giteaRunner = mkOption {
-      type = lib.types.bool;
-      default = false;
-      example = true;
-      description = "Activate a Gitea runner";
-    };
   };
 
   config = mkIf (cfg.enable && config.myVirtualisation.enable) {
@@ -98,15 +85,6 @@ in
       enable = true;
     };
 
-    services.gitea = mkIf (cfg.gitea) {
-      enable = true;
-      dump.enable = true;
-      lfs.enable = true;
-      database = {
-        type = "sqlite3";
-      };
-    };
-    networking.firewall.allowedTCPPorts = [ ] ++ pkgs.lib.optionals (cfg.gitea) [ 3000 ];
     networking.firewall.enable = true;
 
     environment.systemPackages = [

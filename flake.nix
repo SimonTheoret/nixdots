@@ -8,7 +8,7 @@
     hyprland.url = "github:hyprwm/Hyprland";
     helix-master.url = "github:helix-editor/helix/master";
     helix-master.inputs.nixpkgs.follows = "nixpkgs-unstable";
-    niri-wallpaper.url = "git+https://codeberg.org/IceShuttle/niri-wallpaper";
+    niri-wallpaper.url = "github:SimonTheoret/niri-wallpaper-nix";
     sops-nix.url = "github:Mic92/sops-nix";
     sops-nix.inputs.nixpkgs.follows = "nixpkgs";
   };
@@ -28,7 +28,6 @@
       forAllSystems = nixpkgs.lib.genAttrs [
         "aarch64-linux"
         "x86_64-linux"
-        "x86_64-darwin"
         "aarch64-darwin"
       ];
     in
@@ -91,5 +90,14 @@
           default = pkgs.mkShell { };
         }
       );
+
+      checks.x86_64-linux.modules = import ./tests/modules.nix {
+        inherit inputs;
+        pkgs = nixpkgs.legacyPackages.x86_64-linux;
+      };
+      checks.x86_64-linux.hosts = import ./tests/hosts.nix {
+        inherit (self) nixosConfigurations;
+        pkgs = nixpkgs.legacyPackages.x86_64-linux;
+      };
     };
 }

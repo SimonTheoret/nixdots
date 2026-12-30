@@ -42,9 +42,7 @@ in
     enableSyncthing = false;
   };
   myCron.enable = false;
-  myEmacs = {
-    enable = false;
-  };
+  myEmacs.enable = false;
   myDevTools = {
     enable = true;
     kbConfigSoftware = true;

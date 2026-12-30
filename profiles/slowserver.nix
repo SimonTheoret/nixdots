@@ -36,9 +36,7 @@ in
   myChezMoi.enable = true;
   myCommons.enable = true;
   myCron.enable = false;
-  myEmacs = {
-    enable = false;
-  };
+  myEmacs.enable = false;
   myDevTools = {
     enable = true;
     kbConfigSoftware = true;

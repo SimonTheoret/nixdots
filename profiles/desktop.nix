@@ -45,9 +45,7 @@ in
     enableSyncthing = false;
   };
   myCron.enable = false;
-  myEmacs = {
-    enable = true;
-  };
+  myEmacs.enable = false;
 
   myDevTools = {
     enable = true;

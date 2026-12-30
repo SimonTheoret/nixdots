@@ -49,9 +49,7 @@ in
     drawingTools = true;
   };
   myVirtualisation.enable = true;
-  myEmacs = {
-    enable = true;
-  };
+  myEmacs.enable = false;
   myHelix = {
     enable = true;
   };

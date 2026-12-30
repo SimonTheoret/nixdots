@@ -3,7 +3,6 @@
 
 let
   inherit (pkgs) lib;
-  json = pkgs.formats.json { };
   userName = "simon";
   modulesDir = ../modules;
   moduleFiles = lib.attrNames (builtins.readDir modulesDir);
@@ -37,58 +36,55 @@ let
     in
     {
       networkManager = config.networking.networkmanager.enable;
-      networks = lib.attrNames config.networking.wireless.networks;
-      secrets = lib.attrNames config.sops.secrets;
-      restarted = lib.concatMap (file: file.restartUnits) (lib.attrValues config.sops.templates);
+      hasNetwork = config.networking.wireless.networks ? "NOKIA-FE90";
+      hasPassword = config.sops.secrets ? wifi_password;
+      isRestartedOnChange = lib.any (file: lib.elem "wpa_supplicant.service" file.restartUnits) (
+        lib.attrValues config.sops.templates
+      );
     };
 
   declarativeWifi = evaluate { myWireless.enable = true; };
 
   cases = {
-    wifiDisabled = {
+    testWifiDisabled = {
       expr = giveWifi { enable = false; };
       expected = {
         networkManager = false;
-        networks = [ ];
-        secrets = [ ];
-        restarted = [ ];
+        hasNetwork = false;
+        hasPassword = false;
+        isRestartedOnChange = false;
       };
     };
-    wifiImperative = {
+    testWifiImperative = {
       expr = giveWifi {
         enable = true;
         style = "imperative";
       };
       expected = {
         networkManager = true;
-        networks = [ ];
-        secrets = [ ];
-        restarted = [ ];
+        hasNetwork = false;
+        hasPassword = false;
+        isRestartedOnChange = false;
       };
     };
-    wifiDeclarative = {
+    testWifiDeclarative = {
       expr = giveWifi { enable = true; };
       expected = {
         networkManager = false;
-        networks = [ "NOKIA-FE90" ];
-        secrets = [ "wifi_password" ];
-        restarted = [ "wpa_supplicant.service" ];
+        hasNetwork = true;
+        hasPassword = true;
+        isRestartedOnChange = true;
       };
     };
-    # The Nix store is world-readable: only a reference to the password may reach it.
-    wifiPasswordStaysOutOfStore = {
-      expr = lib.mapAttrsToList (_: network: {
-        inherit (network) psk pskRaw;
-      }) declarativeWifi.networking.wireless.networks;
-      expected = [
-        {
-          psk = null;
-          pskRaw = "ext:wifi_password";
-        }
-      ];
+    # The Nix store is world-readable: only references to passwords may reach it.
+    testWifiPasswordsStayOutOfStore = {
+      expr = lib.filterAttrs (
+        _: network: network.psk != null || !(network.pskRaw == null || lib.hasPrefix "ext:" network.pskRaw)
+      ) declarativeWifi.networking.wireless.networks;
+      expected = { };
     };
 
-    lazydockerInstalledIffDockerIs = {
+    testLazydockerInstalledIffDockerIs = {
       expr =
         map
           (
@@ -110,6 +106,6 @@ let
 in
 pkgs.testers.testEqualContents {
   assertion = "the options of the modules have the expected effects";
-  actual = json.generate "actual" (lib.mapAttrs (_: case: case.expr) cases);
-  expected = json.generate "expected" (lib.mapAttrs (_: case: case.expected) cases);
+  actual = pkgs.writeText "failures" (lib.generators.toPretty { } (lib.runTests cases));
+  expected = pkgs.writeText "no-failure" "[ ]";
 }

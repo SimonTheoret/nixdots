@@ -15,5 +15,4 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: cachix/install-nix-action@v31
-      - run: ./check
-      - run: nix build --print-build-logs .#checks.x86_64-linux.{modules,hosts,secrets,scripts}
+      - run: ./check --print-build-logs

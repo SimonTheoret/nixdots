@@ -276,7 +276,7 @@ in
           groups = [ "wheel" ];
           commands = [
             {
-              command = "/run/current-system/sw/bin/print-admin-kubeconfig";
+              command = "${config.system.path}/bin/${printAdminKubeconfig.name}";
               options = [ "NOPASSWD" ];
             }
           ];

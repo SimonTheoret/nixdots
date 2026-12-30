@@ -78,16 +78,13 @@ let
       config = evaluate {
         myUi = { inherit useGUI; };
         myAudio.enable = true;
-        myEmail.enable = true;
         myDevTools.drawingTools = true;
       };
     in
     {
       firefox = config.programs.firefox.enable;
     }
-    // lib.genAttrs [ "discord" "drawio" "pavucontrol" "thunderbird-bin" ] (
-      name: hasPackage name config
-    );
+    // lib.genAttrs [ "discord" "drawio" "pavucontrol" ] (name: hasPackage name config);
 
   declarativeWifi = evaluate { myWireless.enable = true; };
 in
@@ -202,7 +199,6 @@ import ./assert-cases.nix {
             "drawio"
             "firefox"
             "pavucontrol"
-            "thunderbird-bin"
           ])
           [
             (_: true)

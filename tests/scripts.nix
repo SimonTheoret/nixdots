@@ -35,6 +35,7 @@ runCommand "test-scripts"
   ''
     cp -r ${scripts} repo
     chmod -R +w repo
+    patchShebangs repo
     cd repo
     shellcheck --external-sources --severity=warning $(find . -type f)
 

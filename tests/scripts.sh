@@ -15,28 +15,31 @@ cat >flake.nix <<EOF
 EOF
 
 check_host() {
-	bash -c 'source ./routines/lib.sh; require_host_age_key "$@"; echo accepted' -- "$@"
+	bash -c 'source ./routines/lib.sh; require_host_age_key "$@"' -- "$@"
 }
 
-expect() {
-	local expected=$1 output
+expect_failure() {
+	local message=$1 output
 	shift
-	output=$("$@" 2>&1) || true
-	if [[ "$output" != *"$expected"* ]]; then
-		printf 'FAIL: %s\nexpected: %s\ngot: %s\n' "$*" "$expected" "$output" >&2
+	if output=$("$@" 2>&1) || [[ "$output" != *"$message"* ]]; then
+		printf 'FAIL: %s\nexpected failure: %s\ngot: %s\n' "$*" "$message" "$output" >&2
 		exit 1
 	fi
 }
 
-expect accepted check_host withoutSecret
-expect "Age key missing at $KEY_FILE" check_host withSecret
-expect "Could not evaluate the configuration of ghost" check_host ghost
-expect "Specify the Host/Specialization" check_host
+check_host withoutSecret
+expect_failure "Could not evaluate the configuration of ghost" check_host ghost
+expect_failure "Specify the Host/Specialization" check_host
+
+for guarded in "check_host withSecret" "./boot" "./switch" "./bootstrap withSecret"; do
+	# shellcheck disable=SC2086 # Splits the arguments.
+	NIXOS_CONF=withSecret expect_failure "Age key missing at $KEY_FILE" $guarded
+done
 
 mkdir -p "$(dirname "$KEY_FILE")"
 echo "existing key" >"$KEY_FILE"
-expect accepted check_host withSecret
+check_host withSecret
 
 # decrypt never overwrites a key.
-expect "File $KEY_FILE already exists" bash ./decrypt
+expect_failure "File $KEY_FILE already exists" ./decrypt
 [[ $(<"$KEY_FILE") == "existing key" ]]

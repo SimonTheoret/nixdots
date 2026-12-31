@@ -142,6 +142,7 @@ in
     SECRETS = "${nodes.control.services.kubernetes.secretsPath}"
     TOKEN = f"{SECRETS}/apitoken.secret"
     FETCH_PAGE = "kubectl exec probe -- wget -T 5 -qO- http://web.default.svc.cluster.local"
+    NO_SCHEDULE_TAINTS = '{.spec.taints[?(@.effect=="NoSchedule")].key}'
     NODE_STATUS = '{.status.nodeInfo.bootID} {.status.conditions[?(@.type=="Ready")].status}'
 
 
@@ -173,7 +174,7 @@ in
     def run_new_pod(name: str) -> None:
         client.succeed(
             as_admin(f"kubectl run {name} --image=web:test --restart=Never -- true"),
-            as_admin(f"kubectl wait pod/{name} --for=jsonpath={{.status.phase}}=Succeeded --timeout=300s"),
+            as_admin(f"kubectl wait pod/{name} --for=jsonpath={{.status.phase}}=Succeeded --timeout={WAIT_LIMIT_SECONDS}s"),
         )
 
 
@@ -306,8 +307,10 @@ in
     with subtest("The cluster survives the restart of a worker"):
         worker1.shutdown()
         # Until then, the scheduler may still give pods to the stopped worker.
-        client.succeed(
-            as_admin("kubectl wait node/worker1 --for=condition=Ready=Unknown --timeout=300s")
+        client.wait_until_succeeds(
+            as_admin(f"kubectl get node worker1 -o jsonpath={shlex.quote(NO_SCHEDULE_TAINTS)}")
+            + " | grep unreachable",
+            timeout=WAIT_LIMIT_SECONDS,
         )
         run_new_pod("during-restart")
         worker1.start()

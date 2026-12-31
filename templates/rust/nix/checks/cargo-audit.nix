@@ -2,9 +2,10 @@
   craneLib,
   src,
   advisory-db,
+  cargoAuditExtraArgs ? "--ignore yanked",
   extraArgs,
 }:
 craneLib.cargoAudit {
   inherit src advisory-db;
-  cargoAuditExtraArgs = "--ignore yanked ${extraArgs}";
+  cargoAuditExtraArgs = "${cargoAuditExtraArgs} ${extraArgs}";
 }

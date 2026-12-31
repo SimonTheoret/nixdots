@@ -1,1 +1,6 @@
-{ craneLib, args }: craneLib.cargoTest args
+{
+  craneLib,
+  args,
+  extraArgs,
+}:
+craneLib.cargoTest (args // { cargoTestExtraArgs = extraArgs; })

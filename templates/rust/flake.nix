@@ -27,6 +27,21 @@
     let
       enableStatic = true;
       enableAuditable = true;
+      # Extra arguments for the tool behind each check, e.g. clippy = "-- -D warnings".
+      checkExtraArgs = {
+        cargo-audit = "";
+        cargo-crev = "";
+        cargo-deny = "";
+        cargo-expand = "";
+        cargo-insta = "";
+        cargo-llvm-cov = "";
+        cargo-nextest = "";
+        cargo-outdated = "";
+        cargo-vet = "";
+        clippy = "";
+        fmt = "";
+        test = "";
+      };
     in
     flake-utils.lib.eachDefaultSystem (
       system:
@@ -143,6 +158,7 @@
             ;
           coverageToolchain = toolchains.coverage;
           package = native.package;
+          extraArgs = checkExtraArgs;
         };
 
         devShells = import ./nix/dev-shells.nix {

@@ -1,1 +1,6 @@
-{ craneLib, args }: craneLib.cargoNextest args
+{
+  craneLib,
+  args,
+  extraArgs,
+}:
+craneLib.cargoNextest (args // { cargoNextestExtraArgs = extraArgs; })

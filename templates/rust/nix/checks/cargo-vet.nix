@@ -1,1 +1,1 @@
-{ cargoCheck }: cargoCheck "cargo-vet" "cargo vet --locked --frozen"
+{ cargoCheck, extraArgs }: cargoCheck "cargo-vet" "cargo vet --locked --frozen ${extraArgs}"

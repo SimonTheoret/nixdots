@@ -1,1 +1,1 @@
-{ cargoCheck }: cargoCheck "cargo-insta" "cargo insta test"
+{ cargoCheck, extraArgs }: cargoCheck "cargo-insta" "cargo insta test ${extraArgs}"

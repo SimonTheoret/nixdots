@@ -1,1 +1,9 @@
-{ craneLib, src }: craneLib.cargoFmt { inherit src; }
+{
+  craneLib,
+  src,
+  extraArgs,
+}:
+craneLib.cargoFmt {
+  inherit src;
+  cargoExtraArgs = extraArgs;
+}

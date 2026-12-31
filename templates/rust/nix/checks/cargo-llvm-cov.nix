@@ -1,1 +1,12 @@
-{ coverageCraneLib, args }: coverageCraneLib.cargoLlvmCov (args // { cargoArtifacts = null; })
+{
+  coverageCraneLib,
+  args,
+  extraArgs,
+}:
+coverageCraneLib.cargoLlvmCov (
+  args
+  // {
+    cargoArtifacts = null;
+    cargoLlvmCovExtraArgs = "--lcov --output-path $out ${extraArgs}";
+  }
+)

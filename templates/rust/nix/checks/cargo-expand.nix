@@ -1,1 +1,1 @@
-{ cargoCheck }: cargoCheck "cargo-expand" "cargo expand"
+{ cargoCheck, extraArgs }: cargoCheck "cargo-expand" "cargo expand ${extraArgs}"

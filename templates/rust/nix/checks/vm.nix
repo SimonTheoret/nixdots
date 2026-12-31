@@ -2,17 +2,17 @@
 let
   verifyArtifacts = pkgs.writeShellApplication {
     name = "verify-artifacts";
-    runtimeInputs = [ pkgs.stdenv.cc ];
     text = ''
       shopt -s nullglob
       executables=(${package}/bin/*)
       libraries=(${package}/lib/*.so)
       test "$((''${#executables[@]} + ''${#libraries[@]}))" -gt 0
       for executable in "''${executables[@]}"; do
-        type -P "$(basename "$executable")"
+        test -x "$executable"
+        test "$(realpath "$(type -P "$(basename "$executable")")")" = "$(realpath "$executable")"
       done
       for library in "''${libraries[@]}"; do
-        cc -x c - -x none "$library" -o "$(mktemp)" <<< 'int main(void) { return 0; }'
+        ${pkgs.lib.getExe pkgs.stdenv.cc} -x c - -x none "$library" -o "$(mktemp)" <<< 'int main(void) { return 0; }'
       done
     '';
   };

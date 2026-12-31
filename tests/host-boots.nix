@@ -1,4 +1,4 @@
-# Boots the configuration of every host with fake secrets, and checks that no unit fails.
+# Boots the configuration of every host with fake secrets, and checks that no system unit fails.
 {
   nixpkgs,
   pkgs,
@@ -48,9 +48,15 @@ let
             for name, path in SECRETS.items():
                 t.assertEqual(name, machine.succeed(f"cat {path}"))
 
-        with subtest("No unit fails"):
-            machine.execute("systemctl is-system-running --wait", timeout=WAIT_LIMIT_SECONDS)
-            t.assertEqual("", machine.succeed("systemctl --failed --plain --no-legend"))
+        with subtest("No system unit fails"):
+            _, state = machine.execute(
+                "systemctl is-system-running --wait", timeout=WAIT_LIMIT_SECONDS
+            )
+            broken = machine.succeed(
+                "systemctl list-units --state=failed,auto-restart --plain --no-legend"
+            )
+            t.assertEqual("", broken)
+            t.assertEqual("running", state.strip())
       '';
     };
 in

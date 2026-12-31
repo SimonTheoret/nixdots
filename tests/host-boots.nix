@@ -22,7 +22,7 @@ let
       nodes.machine = {
         imports =
           system._module.args.modules
-          # A test ignores the settings for the VM of `preview`.
+          # NixOS tests ignore `vmVariant`, so apply it here.
           ++ system.options.virtualisation.vmVariant.definitions
           ++ [ (import ./fake-secrets.nix secrets) ];
 

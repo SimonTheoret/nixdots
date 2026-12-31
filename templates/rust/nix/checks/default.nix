@@ -30,19 +30,12 @@ in
   cargo-deny = import ./cargo-deny.nix { inherit craneLib src; };
   cargo-outdated = import ./cargo-outdated.nix { inherit pkgs craneLib src; };
   cargo-vet = import ./cargo-vet.nix { inherit cargoCheck; };
-  cargo-expand = import ./cargo-expand.nix {
-    inherit lib cargoCheck;
-    mainProgram = package.meta.mainProgram;
-  };
+  cargo-expand = import ./cargo-expand.nix { inherit cargoCheck; };
   cargo-insta = import ./cargo-insta.nix { inherit cargoCheck; };
   cargo-nextest = import ./cargo-nextest.nix { inherit craneLib args; };
   cargo-llvm-cov = import ./cargo-llvm-cov.nix {
-    inherit
-      craneLib
-      coverageToolchain
-      src
-      args
-      ;
+    inherit args;
+    coverageCraneLib = craneLib.overrideToolchain coverageToolchain;
   };
 }
 // lib.optionalAttrs pkgs.stdenv.hostPlatform.isLinux {

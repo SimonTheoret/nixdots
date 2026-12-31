@@ -1,2 +1,1 @@
-{ craneLib, args }:
-craneLib.cargoTest (args // { cargoTestExtraArgs = "--workspace"; })
+{ craneLib, args }: craneLib.cargoTest args

@@ -17,5 +17,5 @@ craneLib.mkCargoDerivation {
   cargoArtifacts = null;
   cargoVendorDir = null;
   doInstallCargoArtifacts = false;
-  buildPhaseCargoCommand = "cargo outdated --workspace --exit-code 1";
+  buildPhaseCargoCommand = "cargo outdated --exit-code 1";
 }

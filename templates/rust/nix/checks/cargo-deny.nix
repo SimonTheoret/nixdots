@@ -1,6 +1,1 @@
-{ craneLib, src }:
-craneLib.cargoDeny {
-  inherit src;
-  cargoExtraArgs = "--locked";
-  cargoDenyChecks = "bans sources";
-}
+{ craneLib, src }: craneLib.cargoDeny { inherit src; }

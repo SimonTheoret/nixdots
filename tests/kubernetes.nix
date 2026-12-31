@@ -170,6 +170,13 @@ in
         )
 
 
+    def run_new_pod(name: str) -> None:
+        client.succeed(
+            as_admin(f"kubectl run {name} --image=web:test --restart=Never -- true"),
+            as_admin(f"kubectl wait pod/{name} --for=jsonpath={{.status.phase}}=Succeeded --timeout=300s"),
+        )
+
+
     start_all()
 
     with subtest("Workers join with the token of the control plane"):
@@ -296,6 +303,16 @@ in
             "docker info -f '{{.Containerd.Address}}' | grep -v ^/run/containerd/",
         )
 
+    with subtest("The cluster survives the restart of a worker"):
+        worker1.shutdown()
+        # Until then, the scheduler may still give pods to the stopped worker.
+        client.succeed(
+            as_admin("kubectl wait node/worker1 --for=condition=Ready=Unknown --timeout=300s")
+        )
+        run_new_pod("during-restart")
+        worker1.start()
+        wait_for_cluster()
+
     with subtest("The cluster recovers from a full power cycle"):
         account_token = client.succeed(
             as_admin("kubectl get secret token -o jsonpath={.data.token}") + " | base64 -d"
@@ -318,9 +335,6 @@ in
         )
 
     with subtest("The recovered cluster schedules new pods"):
-        client.succeed(
-            as_admin("kubectl run new --image=web:test --restart=Never -- true"),
-            as_admin("kubectl wait pod/new --for=jsonpath={.status.phase}=Succeeded --timeout=300s"),
-        )
+        run_new_pod("after-power-cycle")
   '';
 }

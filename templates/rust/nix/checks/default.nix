@@ -1,6 +1,7 @@
 {
   pkgs,
   src,
+  advisory-db,
   ci,
   coverageToolchain,
   package,
@@ -25,6 +26,9 @@ in
   fmt = import ./fmt.nix { inherit craneLib src; };
   clippy = import ./clippy.nix { inherit craneLib args; };
   test = import ./test.nix { inherit craneLib args; };
+  cargo-audit = import ./cargo-audit.nix { inherit craneLib src advisory-db; };
+  cargo-deny = import ./cargo-deny.nix { inherit craneLib src; };
+  cargo-vet = import ./cargo-vet.nix { inherit cargoCheck; };
   cargo-expand = import ./cargo-expand.nix {
     inherit lib cargoCheck;
     mainProgram = package.meta.mainProgram;

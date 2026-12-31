@@ -9,6 +9,10 @@
     };
     flake-utils.url = "github:numtide/flake-utils";
     crane.url = "github:ipetkov/crane/v0.24.0";
+    advisory-db = {
+      url = "github:RustSec/advisory-db";
+      flake = false;
+    };
   };
 
   outputs =
@@ -18,6 +22,7 @@
       rust-overlay,
       flake-utils,
       crane,
+      advisory-db,
       ...
     }:
     let
@@ -156,7 +161,12 @@
         }) cargoCommands;
 
         checks = import ./nix/checks {
-          inherit pkgs src ci;
+          inherit
+            pkgs
+            src
+            advisory-db
+            ci
+            ;
           coverageToolchain = toolchains.coverage;
           package = native.package;
         };

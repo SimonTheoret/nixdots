@@ -23,6 +23,11 @@ let
       };
     };
 
+  clientOnly.myKubernetes = {
+    node.enable = lib.mkForce false;
+    client.enable = true;
+  };
+
   evaluate =
     nodes: settings:
     (nixpkgs.lib.nixosSystem {
@@ -75,6 +80,13 @@ let
     expr = giveRejections nodes settings;
     inherit expected;
   };
+  giveHostsCase = settings: {
+    expr = lib.getAttrs [ control.address worker.address ] (evaluate valid settings).networking.hosts;
+    expected = {
+      ${control.address} = [ "control" ];
+      ${worker.address} = [ "worker" ];
+    };
+  };
   giveWorkerCase = address: giveCase (giveNodesWithWorkerAt address) { };
   giveNameCase =
     name:
@@ -100,15 +112,11 @@ import ./run-tests.nix {
   name = "test-kubernetes-inventory";
   cases = {
     testValid = giveCase valid { } [ ];
-    testNodeFindsNodes = {
-      expr = lib.getAttrs [ control.address worker.address ] (evaluate valid { }).networking.hosts;
-      expected = {
-        ${control.address} = [ "control" ];
-        ${worker.address} = [ "worker" ];
-      };
-    };
+    testNodeFindsNodes = giveHostsCase { };
+    testClientFindsNodes = giveHostsCase clientOnly;
 
     testNoControlPlane = giveCase { inherit worker; } { } [ reasons.controlPlane ];
+    testNoControlPlaneOnClient = giveCase { inherit worker; } clientOnly [ reasons.controlPlane ];
     testTwoControlPlanes = giveCase (
       valid
       // {

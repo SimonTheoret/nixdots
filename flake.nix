@@ -98,6 +98,7 @@
         inherit inputs;
         pkgs = nixpkgs.legacyPackages.x86_64-linux;
       };
+      checks.x86_64-linux.kubernetes = nixpkgs.legacyPackages.x86_64-linux.testers.runNixOSTest ./tests/kubernetes.nix;
       checks.x86_64-linux.kubernetes-inventory = import ./tests/kubernetes-inventory.nix {
         inherit nixpkgs;
         pkgs = nixpkgs.legacyPackages.x86_64-linux;

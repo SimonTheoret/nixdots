@@ -21,21 +21,21 @@ let
   };
 
   # As PID 1, a process without a handler ignores SIGTERM and delays shutdown.
-  makePod = name: placement: setup: {
+  makePod = name: extraSpec: command: {
     apiVersion = "v1";
     kind = "Pod";
     metadata = {
       inherit name;
       labels.app = name;
     };
-    spec = placement // {
+    spec = extraSpec // {
       containers = [
         {
           inherit name;
           command = [
             "sh"
             "-c"
-            "trap 'exit 0' TERM; ${setup}; while :; do sleep 1; done"
+            "trap 'exit 0' TERM; ${command}; while :; do sleep 1; done"
           ];
           image = "web:test";
           imagePullPolicy = "Never";

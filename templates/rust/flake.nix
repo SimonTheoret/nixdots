@@ -168,7 +168,8 @@
         };
 
         devShells = import ./nix/dev-shells.nix {
-          inherit pkgs toolchains;
+          inherit pkgs;
+          craneLib = (crane.mkLib pkgs).overrideToolchain toolchains.default;
         };
 
         formatter = pkgs.nixfmt;

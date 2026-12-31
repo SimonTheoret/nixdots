@@ -1,6 +1,6 @@
-{ pkgs, toolchains }:
+{ pkgs, craneLib }:
 {
-  default = pkgs.mkShell {
-    packages = [ toolchains.default ] ++ pkgs.lib.optional pkgs.stdenv.hostPlatform.isLinux pkgs.gdb;
+  default = craneLib.devShell {
+    packages = pkgs.lib.optional pkgs.stdenv.hostPlatform.isLinux pkgs.gdb;
   };
 }

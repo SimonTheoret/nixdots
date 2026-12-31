@@ -1,4 +1,4 @@
-# Connects `myWireless` to a simulated access point, with a password that only sops knows.
+# Connects `myWireless` to a simulated access point, with a password that sops decrypts.
 { inputs, pkgs }:
 
 let

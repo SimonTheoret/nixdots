@@ -27,6 +27,7 @@
     let
       enableStatic = true;
       enableAuditable = true;
+      enableVm = true;
       # Extra arguments for the tool behind each check, e.g. clippy = "-- -D warnings".
       # cargo-deny and fmt take only options placed before `check` and `--`: configure the rest in
       # deny.toml and rustfmt.toml.
@@ -157,9 +158,11 @@
             src
             advisory-db
             ci
+            enableVm
             ;
           coverageToolchain = toolchains.coverage;
           package = native.package;
+          executables = [ native.package.meta.mainProgram ];
           extraArgs = checkExtraArgs;
         };
 

@@ -5,6 +5,8 @@
   ci,
   coverageToolchain,
   package,
+  executables,
+  enableVm,
   extraArgs,
 }:
 let
@@ -98,6 +100,6 @@ in
 lib.throwIf (
   unknownTools != [ ]
 ) "checkExtraArgs has no check named: ${toString unknownTools}" toolChecks
-// lib.optionalAttrs pkgs.stdenv.hostPlatform.isLinux {
-  vm = import ./vm.nix { inherit pkgs package; };
+// lib.optionalAttrs (enableVm && pkgs.stdenv.hostPlatform.isLinux) {
+  vm = import ./vm.nix { inherit pkgs package executables; };
 }

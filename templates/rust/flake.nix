@@ -71,7 +71,7 @@
             craneLib = (crane.mkLib buildPkgs).overrideToolchain rustToolchain;
             commonArgs = {
               inherit src;
-              nativeBuildInputs = [ buildPkgs.buildPackages.pkg-config ];
+              nativeBuildInputs = [ ];
               buildInputs = [ ];
               strictDeps = true;
             };

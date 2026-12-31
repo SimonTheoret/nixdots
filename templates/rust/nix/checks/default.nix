@@ -63,7 +63,7 @@ let
       extraArgs = extraArgs.cargo-nextest;
     };
     cargo-llvm-cov = import ./cargo-llvm-cov.nix {
-      inherit args;
+      inherit pkgs args;
       extraArgs = extraArgs.cargo-llvm-cov;
       coverageCraneLib = craneLib.overrideToolchain coverageToolchain;
     };

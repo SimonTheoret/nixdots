@@ -20,11 +20,12 @@ let
       node.specialArgs = system._module.specialArgs;
 
       nodes.machine = {
-        imports = system._module.args.modules ++ [ (import ./fake-secrets.nix secrets) ];
+        imports =
+          system._module.args.modules
+          # A test ignores the settings for the VM of `preview`.
+          ++ system.options.virtualisation.vmVariant.definitions
+          ++ [ (import ./fake-secrets.nix secrets) ];
 
-        # The VM has neither an Nvidia GPU nor an EFI partition.
-        myNvidia.enable = lib.mkForce false;
-        hardware.system76.firmware-daemon.enable = lib.mkForce false;
         # Overrides qemu-vm.nix, which disables Wi-Fi.
         networking.wireless.enable = lib.mkOverride 0 system.config.networking.wireless.enable;
         boot.kernelModules = [ "mac80211_hwsim" ];

@@ -21,15 +21,14 @@ let
   };
 
   # As PID 1, a process without a handler ignores SIGTERM and delays shutdown.
-  makePod = name: nodeName: setup: {
+  makePod = name: placement: setup: {
     apiVersion = "v1";
     kind = "Pod";
     metadata = {
       inherit name;
       labels.app = name;
     };
-    spec = {
-      inherit nodeName;
+    spec = placement // {
       containers = [
         {
           inherit name;
@@ -50,8 +49,8 @@ let
       apiVersion = "v1";
       kind = "List";
       items = [
-        (makePod "web" "worker1" "httpd -h /www")
-        (makePod "probe" "worker2" "true")
+        (makePod "web" { nodeName = "worker1"; } "httpd -h /www")
+        (makePod "probe" { nodeName = "worker2"; } "true")
         {
           apiVersion = "v1";
           kind = "Service";
@@ -71,6 +70,31 @@ let
           };
         }
       ];
+    }
+  );
+
+  movablePod = makePod "movable" {
+    # By default, a pod waits 5 minutes for its unreachable node before it moves.
+    tolerations = [
+      {
+        key = "node.kubernetes.io/unreachable";
+        operator = "Exists";
+        effect = "NoExecute";
+        tolerationSeconds = 5;
+      }
+    ];
+  } "true";
+  movableDeployment = pkgs.writeText "movable.json" (
+    builtins.toJSON {
+      apiVersion = "apps/v1";
+      kind = "Deployment";
+      metadata.name = "movable";
+      spec = {
+        selector.matchLabels.app = "movable";
+        template = {
+          inherit (movablePod) metadata spec;
+        };
+      };
     }
   );
 
@@ -143,6 +167,7 @@ in
     TOKEN = f"{SECRETS}/apitoken.secret"
     FETCH_PAGE = "kubectl exec probe -- wget -T 5 -qO- http://web.default.svc.cluster.local"
     NO_SCHEDULE_TAINTS = '{.spec.taints[?(@.effect=="NoSchedule")].key}'
+    READY_PODS = r'{range .items[?(@.spec.nodeName=="%s")]}{.status.conditions[?(@.type=="Ready")].status}{"\n"}{end}'
     NODE_STATUS = '{.status.nodeInfo.bootID} {.status.conditions[?(@.type=="Ready")].status}'
 
 
@@ -175,6 +200,14 @@ in
         client.succeed(
             as_admin(f"kubectl run {name} --image=web:test --restart=Never -- true"),
             as_admin(f"kubectl wait pod/{name} --for=jsonpath={{.status.phase}}=Succeeded --timeout={WAIT_LIMIT_SECONDS}s"),
+        )
+
+
+    def wait_for_movable_pod(node: str) -> None:
+        client.wait_until_succeeds(
+            as_admin(f"kubectl get pods -l app=movable -o jsonpath={shlex.quote(READY_PODS % node)}")
+            + " | grep -x True",
+            timeout=WAIT_LIMIT_SECONDS,
         )
 
 
@@ -304,7 +337,15 @@ in
             "docker info -f '{{.Containerd.Address}}' | grep -v ^/run/containerd/",
         )
 
-    with subtest("The cluster survives the restart of a worker"):
+    with subtest("A deployment runs on the worker about to stop"):
+        client.succeed(
+            as_admin("kubectl cordon worker2"),
+            as_admin("kubectl apply -f ${movableDeployment}"),
+        )
+        wait_for_movable_pod("worker1")
+        client.succeed(as_admin("kubectl uncordon worker2"))
+
+    with subtest("The cluster schedules new pods while a worker is down"):
         worker1.shutdown()
         # Until then, the scheduler may still give pods to the stopped worker.
         client.wait_until_succeeds(
@@ -313,6 +354,11 @@ in
             timeout=WAIT_LIMIT_SECONDS,
         )
         run_new_pod("during-restart")
+
+    with subtest("The pod of a stopped worker moves to another one"):
+        wait_for_movable_pod("worker2")
+
+    with subtest("The cluster survives the restart of a worker"):
         worker1.start()
         wait_for_cluster()
 

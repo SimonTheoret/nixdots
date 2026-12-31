@@ -17,7 +17,6 @@
 
   outputs =
     {
-      self,
       nixpkgs,
       rust-overlay,
       flake-utils,
@@ -61,19 +60,6 @@
             )
         );
         toolchains = import ./nix/toolchains.nix { inherit pkgs; };
-
-        cargoCommands = {
-          cargo-audit = "audit";
-          cargo-crev = "crev verify";
-          cargo-deny = "deny --locked check bans sources";
-          cargo-expand = "expand --locked";
-          cargo-insta = "insta test --check --workspace";
-          cargo-nextest = "nextest run --locked --workspace --no-tests=pass";
-          cargo-llvm-cov = "llvm-cov --locked --workspace";
-          cargo-outdated = "outdated --workspace --exit-code 1";
-          cargo-vet = "vet --locked --no-minimize-exemptions";
-        };
-        cargoTools = lib.attrVals (builtins.attrNames cargoCommands) pkgs;
 
         buildFor =
           {
@@ -148,18 +134,6 @@
           };
         };
 
-        apps = lib.mapAttrs (name: command: {
-          type = "app";
-          meta.description = "Run cargo ${command}";
-          program = lib.getExe (
-            pkgs.writeShellApplication {
-              inherit name;
-              runtimeInputs = [ pkgs.nix ];
-              text = ''exec nix develop --extra-experimental-features "nix-command flakes" "path:${self}" --command cargo ${command} "$@"'';
-            }
-          );
-        }) cargoCommands;
-
         checks = import ./nix/checks {
           inherit
             pkgs
@@ -172,7 +146,7 @@
         };
 
         devShells = import ./nix/dev-shells.nix {
-          inherit pkgs toolchains cargoTools;
+          inherit pkgs toolchains;
         };
 
         formatter = pkgs.nixfmt;

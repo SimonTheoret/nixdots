@@ -28,6 +28,16 @@ let
     client.enable = true;
   };
 
+  giveVmNamed = name: {
+    networking.hostName = "control";
+    myKubernetes.vm = {
+      enable = true;
+      uplink = "eth0";
+      joinTokenFile = "/run/join-token";
+      inherit name;
+    };
+  };
+
   evaluate =
     nodes: settings:
     (nixpkgs.lib.nixosSystem {
@@ -60,6 +70,7 @@ let
     network = "outside the networks";
     name = "lowercase";
     machine = "contain this machine";
+    vm = "contain the virtual machine";
     swap = "swap enabled";
     firewall = "open to the LAN";
   };
@@ -137,6 +148,10 @@ import ./run-tests.nix {
 
     testMissingMachine = giveCase valid { networking.hostName = "ghost"; } [ reasons.machine ];
     testCapitalInHostName = giveCase valid { networking.hostName = "Worker"; } [ ];
+
+    testVm = giveCase valid (giveVmNamed "worker") [ ];
+    testMissingVm = giveCase valid (giveVmNamed "ghost") [ reasons.vm ];
+    testControlPlaneVm = giveCase valid (giveVmNamed "control") [ reasons.vm ];
 
     testSwap = giveCase valid { swapDevices = [ { device = "/dev/sdz"; } ]; } [ reasons.swap ];
     testZram = giveCase valid { zramSwap.enable = true; } [ reasons.swap ];

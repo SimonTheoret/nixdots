@@ -53,7 +53,8 @@ let
         ];
         description = ''
           Manages the cluster or runs its workload. Moving the control plane starts an empty cluster:
-          delete `/var/lib/{cfssl,etcd,kubernetes/secrets}` on every node, switch, reboot, join again.
+          delete `/var/lib/{cfssl,etcd,kubernetes/secrets}` on every node and `/var/lib/kubernetes-vm` on
+          hosts of virtual machines, switch, reboot, join again.
         '';
       };
     };
@@ -89,6 +90,108 @@ let
       prefixLength = lib.toInt (lib.last parts);
     in
     giveSubnet prefixLength address == giveSubnet prefixLength (lib.head parts);
+
+  vmInterface = "k8s-vm";
+  vmUser = "kubernetes-vm";
+  vmStateDir = "/var/lib/${vmUser}";
+  vmMonitor = "${vmStateDir}/monitor";
+  # Link-local: only the VM uses this address of the host.
+  vmGateway = "169.254.1.1";
+  vmNameservers = [
+    "1.1.1.1"
+    "9.9.9.9"
+  ];
+  uplinkCheckSeconds = 5;
+  vmCores = 6;
+  vmMemoryMiB = 6 * 1024;
+  vmDiskMiB = 100 * 1000 * 1000 * 1000 / (1024 * 1024);
+  vmAddress = cfg.nodes.${cfg.vm.name}.address;
+  joinToken = "join-token";
+  vmSystem = pkgs.nixos (
+    { config, modulesPath, ... }:
+    {
+      imports = [
+        "${modulesPath}/virtualisation/qemu-vm.nix"
+        ./kubernetes.nix
+      ];
+
+      myKubernetes = {
+        inherit (cfg) nodes;
+        node.enable = true;
+      };
+
+      networking = {
+        hostName = cfg.vm.name;
+        useDHCP = false;
+        nameservers = vmNameservers;
+        usePredictableInterfaceNames = false;
+        interfaces.eth0.ipv4.addresses = [
+          {
+            address = vmAddress;
+            prefixLength = 32;
+          }
+        ];
+        defaultGateway = {
+          address = vmGateway;
+          interface = "eth0";
+        };
+      };
+      # Off by default in a VM, whose clock is late after the host sleeps.
+      services.timesyncd.enable = lib.mkForce true;
+
+      # Does the work of `nixos-kubernetes-node-join`.
+      systemd.services.kubernetes-join = {
+        description = "Install the token that joins the cluster";
+        requiredBy = [ "kube-certmgr-bootstrap.service" ];
+        before = [ "kube-certmgr-bootstrap.service" ];
+        serviceConfig = {
+          Type = "oneshot";
+          RemainAfterExit = true;
+          LoadCredential = joinToken;
+        };
+        script = ''
+          install -Dm600 "$CREDENTIALS_DIRECTORY/${joinToken}" ${config.services.kubernetes.secretsPath}/apitoken.secret
+        '';
+      };
+
+      virtualisation = {
+        cores = vmCores;
+        memorySize = vmMemoryMiB;
+        diskSize = vmDiskMiB;
+        graphics = false;
+        # The default also shares writable directories, which escape the limit of the disk.
+        sharedDirectories = lib.mkForce {
+          nix-store = {
+            source = builtins.storeDir;
+            target = "/nix/.ro-store";
+            securityModel = "none";
+          };
+        };
+        qemu.networkingOptions = lib.mkForce [
+          "-netdev tap,id=lan,ifname=${vmInterface},script=no,downscript=no"
+          "-device virtio-net-pci,netdev=lan"
+        ];
+        qemu.options = [
+          "-monitor unix:${vmMonitor},server,nowait"
+          "-fw_cfg name=opt/io.systemd.credentials/${joinToken},file=$CREDENTIALS_DIRECTORY/${joinToken}"
+        ];
+      };
+
+      documentation.enable = false;
+      system.stateVersion = lib.trivial.release;
+    }
+  );
+  # QEMU stops at once on SIGTERM, as if the VM lost its power. A VM that boots ignores the request.
+  shutDownVm = pkgs.writeShellApplication {
+    name = "shut-down-kubernetes-vm";
+    runtimeInputs = [ pkgs.socat ];
+    text = ''
+      while kill -0 "$MAINPID" 2>/dev/null; do
+        echo system_powerdown | socat - UNIX-CONNECT:${vmMonitor} || true
+        sleep 1
+      done
+    '';
+  };
 
   printAdminKubeconfig = pkgs.writeShellApplication {
     name = "print-admin-kubeconfig";
@@ -129,6 +232,24 @@ in
       description = "Every node of the cluster, by host name.";
     };
     node.enable = lib.mkEnableOption "this machine as the cluster node named after its host name";
+    vm = {
+      enable = lib.mkEnableOption "a virtual machine on this machine that joins the cluster as a worker";
+      name = mkOption {
+        type = types.str;
+        default = "${nodeName}-vm";
+        defaultText = "<host name>-vm";
+        description = "Name of the virtual machine in `myKubernetes.nodes`, with an unused address of the LAN.";
+      };
+      uplink = mkOption {
+        type = types.str;
+        example = "wlan0";
+        description = "Network interface of this machine on the LAN, wired or wireless.";
+      };
+      joinTokenFile = mkOption {
+        type = types.str;
+        description = "Runtime path of a copy of `/var/lib/cfssl/apitoken.secret` of the control plane.";
+      };
+    };
     client.enable = lib.mkEnableOption ''
       the tools to administer the cluster from this machine, whose credentials expire within
       30 days: run `fetch-kubeconfig` again when kubectl asks you to log in'';
@@ -140,7 +261,7 @@ in
   };
 
   config = lib.mkMerge [
-    (mkIf (cfg.node.enable || cfg.client.enable) {
+    (mkIf (cfg.node.enable || cfg.client.enable || cfg.vm.enable) {
       assertions = [
         {
           # The certificate issuer of services.kubernetes only supports one.
@@ -282,6 +403,94 @@ in
           ];
         }
       ];
+    })
+
+    (mkIf cfg.vm.enable {
+      assertions = [
+        {
+          assertion = (cfg.nodes.${cfg.vm.name} or { }).role or null == "worker";
+          message = "myKubernetes.nodes must contain the virtual machine ${cfg.vm.name} as a worker.";
+        }
+      ];
+
+      users.users.${vmUser} = {
+        isSystemUser = true;
+        group = vmUser;
+      };
+      users.groups.${vmUser} = { };
+
+      networking.interfaces.${vmInterface} = {
+        virtual = true;
+        virtualType = "tap";
+        virtualOwner = vmUser;
+        ipv4.addresses = [
+          {
+            address = vmGateway;
+            prefixLength = 32;
+          }
+        ];
+        ipv4.routes = [
+          {
+            address = vmAddress;
+            prefixLength = 32;
+          }
+        ];
+      };
+      boot.kernel.sysctl."net.ipv4.ip_forward" = lib.mkDefault 1;
+
+      # A wireless interface cannot join a bridge, so this machine answers for the address of the VM.
+      systemd.services.kubernetes-vm-uplink =
+        let
+          # The firewall of the VM only knows this machine by its address in the cluster.
+          sourceRule = "POSTROUTING -t nat -o ${vmInterface} -s ${vmGateway} -j SNAT --to-source ${cfg.nodes.${nodeName}.address}";
+        in
+        {
+          description = "Answer on the LAN for the Kubernetes VM";
+          wantedBy = [ "multi-user.target" ];
+          path = [
+            pkgs.iproute2
+            pkgs.iptables
+          ];
+          # The kernel forgets the address each time the interface goes down.
+          script = ''
+            ${lib.optionalString cfg.node.enable "iptables -w -I ${sourceRule}"}
+            while true; do
+              ip neigh replace proxy ${vmAddress} dev ${cfg.vm.uplink} || true
+              sleep ${toString uplinkCheckSeconds}
+            done
+          '';
+          postStop = ''
+            ${lib.optionalString cfg.node.enable "iptables -w -D ${sourceRule} || true"}
+            ip neigh delete proxy ${vmAddress} dev ${cfg.vm.uplink} || true
+          '';
+        };
+
+      systemd.services.kubernetes-vm = {
+        description = "Kubernetes worker ${cfg.vm.name}";
+        wantedBy = [ "multi-user.target" ];
+        requires = [ "${vmInterface}-netdev.service" ];
+        after = [
+          "${vmInterface}-netdev.service"
+          "network.target"
+        ];
+        environment = {
+          NIX_DISK_IMAGE = "${vmStateDir}/${cfg.vm.name}.qcow2";
+          TMPDIR = vmStateDir;
+          USE_TMPDIR = "1";
+        };
+        serviceConfig = {
+          User = vmUser;
+          StateDirectory = vmUser;
+          StateDirectoryMode = "0700";
+          WorkingDirectory = vmStateDir;
+          LoadCredential = "${joinToken}:${cfg.vm.joinTokenFile}";
+          ExecStart = lib.getExe vmSystem.config.system.build.vm;
+          ExecStop = lib.getExe shutDownVm;
+          TimeoutStopSec = 120;
+          Restart = "always";
+          RestartSec = 10;
+        };
+      };
     })
 
     (mkIf cfg.client.enable {

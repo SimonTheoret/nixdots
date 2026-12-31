@@ -142,6 +142,7 @@ in
     SECRETS = "${nodes.control.services.kubernetes.secretsPath}"
     TOKEN = f"{SECRETS}/apitoken.secret"
     FETCH_PAGE = "kubectl exec probe -- wget -T 5 -qO- http://web.default.svc.cluster.local"
+    NO_SCHEDULE_TAINTS = '{.spec.taints[?(@.effect=="NoSchedule")].key}'
     NODE_STATUS = '{.status.nodeInfo.bootID} {.status.conditions[?(@.type=="Ready")].status}'
 
 
@@ -167,6 +168,13 @@ in
             )
         client.wait_until_succeeds(
             as_admin(FETCH_PAGE) + " | grep '${greeting}'", timeout=WAIT_LIMIT_SECONDS
+        )
+
+
+    def run_new_pod(name: str) -> None:
+        client.succeed(
+            as_admin(f"kubectl run {name} --image=web:test --restart=Never -- true"),
+            as_admin(f"kubectl wait pod/{name} --for=jsonpath={{.status.phase}}=Succeeded --timeout={WAIT_LIMIT_SECONDS}s"),
         )
 
 
@@ -296,6 +304,18 @@ in
             "docker info -f '{{.Containerd.Address}}' | grep -v ^/run/containerd/",
         )
 
+    with subtest("The cluster survives the restart of a worker"):
+        worker1.shutdown()
+        # Until then, the scheduler may still give pods to the stopped worker.
+        client.wait_until_succeeds(
+            as_admin(f"kubectl get node worker1 -o jsonpath={shlex.quote(NO_SCHEDULE_TAINTS)}")
+            + " | grep unreachable",
+            timeout=WAIT_LIMIT_SECONDS,
+        )
+        run_new_pod("during-restart")
+        worker1.start()
+        wait_for_cluster()
+
     with subtest("The cluster recovers from a full power cycle"):
         account_token = client.succeed(
             as_admin("kubectl get secret token -o jsonpath={.data.token}") + " | base64 -d"
@@ -318,9 +338,6 @@ in
         )
 
     with subtest("The recovered cluster schedules new pods"):
-        client.succeed(
-            as_admin("kubectl run new --image=web:test --restart=Never -- true"),
-            as_admin("kubectl wait pod/new --for=jsonpath={.status.phase}=Succeeded --timeout=300s"),
-        )
+        run_new_pod("after-power-cycle")
   '';
 }

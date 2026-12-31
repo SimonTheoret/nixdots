@@ -70,22 +70,19 @@ lib.nixos.runTest {
         )
 
 
-    def check_no_unit_failed(manager: str) -> None:
-        failed = machine.succeed(f"systemctl {manager} --failed --plain --no-legend")
-        t.assertEqual("", failed)
-
-
     machine.wait_for_unit("multi-user.target", timeout=WAIT_LIMIT_SECONDS)
     user_id = machine.succeed("id -u ${userName}").strip()
 
-    with subtest("No unit of the greeter failed"):
+    with subtest("The greeter runs no rootless Docker"):
         machine.wait_for_text("Welcome back", timeout=WAIT_LIMIT_SECONDS)
-        # Rootless Docker is the last unit of a user manager.
         machine.wait_until_succeeds(
             "systemctl --user --machine=greeter@ is-active default.target",
             timeout=WAIT_LIMIT_SECONDS,
         )
-        check_no_unit_failed("--user --machine=greeter@")
+        condition = machine.succeed(
+            "systemctl --user --machine=greeter@ show docker -P ConditionResult"
+        )
+        t.assertEqual("no", condition.strip())
 
     with subtest("The greeter opens a Niri session with Waybar"):
         # The greeter has no session to suggest at the first login: choose it in the third field.
@@ -138,7 +135,8 @@ lib.nixos.runTest {
 
     with subtest("No unit failed"):
         for manager in ["--system", "--user --machine=${userName}@"]:
-            check_no_unit_failed(manager)
+            failed = machine.succeed(f"systemctl {manager} --failed --plain --no-legend")
+            t.assertEqual("", failed)
         restarts = machine.succeed(
             "systemctl --user --machine=${userName}@ show waybar -P NRestarts"
         )

@@ -28,6 +28,8 @@
       enableStatic = true;
       enableAuditable = true;
       # Extra arguments for the tool behind each check, e.g. clippy = "-- -D warnings".
+      # cargo-deny and fmt take only options placed before `check` and `--`: configure the rest in
+      # deny.toml and rustfmt.toml.
       checkExtraArgs = {
         cargo-audit = "";
         cargo-crev = "";

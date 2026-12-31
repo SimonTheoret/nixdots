@@ -34,7 +34,6 @@
       # deny.toml and rustfmt.toml.
       checkExtraArgs = {
         cargo-audit = "";
-        cargo-crev = "";
         cargo-deny = "";
         cargo-expand = "";
         cargo-insta = "";

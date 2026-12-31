@@ -61,10 +61,6 @@ let
       inherit craneLib src advisory-db;
       extraArgs = extraArgs.cargo-audit;
     };
-    cargo-crev = import ./cargo-crev.nix {
-      inherit onlineCargoCheck;
-      extraArgs = extraArgs.cargo-crev;
-    };
     cargo-deny = import ./cargo-deny.nix {
       inherit craneLib src;
       extraArgs = extraArgs.cargo-deny;

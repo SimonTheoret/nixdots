@@ -39,7 +39,6 @@
         cargo-insta = "";
         cargo-llvm-cov = "";
         cargo-nextest = "";
-        cargo-outdated = "";
         cargo-vet = "";
         clippy = "";
         fmt = "";

@@ -25,25 +25,6 @@ let
       }
     );
 
-  # Nix gives only fixed-output derivations network access, and reruns them only when their name
-  # changes, so the name includes the source hash.
-  onlineCargoCheck =
-    tool: command:
-    craneLib.mkCargoDerivation {
-      inherit src;
-      inherit (pkgs.emptyDirectory) outputHash outputHashAlgo outputHashMode;
-      name = "${tool}-${builtins.unsafeDiscardStringContext (baseNameOf "${src}")}";
-      nativeBuildInputs = [
-        pkgs.cacert
-        pkgs.${tool}
-      ];
-      strictDeps = true;
-      cargoArtifacts = null;
-      cargoVendorDir = null;
-      doInstallCargoArtifacts = false;
-      buildPhaseCargoCommand = command;
-    };
-
   toolChecks = {
     fmt = import ./fmt.nix {
       inherit craneLib src;
@@ -64,10 +45,6 @@ let
     cargo-deny = import ./cargo-deny.nix {
       inherit craneLib src;
       extraArgs = extraArgs.cargo-deny;
-    };
-    cargo-outdated = import ./cargo-outdated.nix {
-      inherit onlineCargoCheck;
-      extraArgs = extraArgs.cargo-outdated;
     };
     cargo-vet = import ./cargo-vet.nix {
       inherit cargoCheck;

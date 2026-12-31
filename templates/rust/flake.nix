@@ -27,6 +27,7 @@
     let
       enableStatic = true;
       enableAuditable = true;
+      enableDockerImage = true;
       enableVm = true;
       # Extra arguments for the tool behind each check, e.g. clippy = "-- -D warnings".
       # cargo-deny and fmt take only options placed before `check` and `--`: configure the rest in
@@ -139,7 +140,7 @@
         // lib.optionalAttrs (enableStatic && isLinux) {
           inherit static;
         }
-        // lib.optionalAttrs isLinux {
+        // lib.optionalAttrs (enableDockerImage && isLinux) {
           dockerImage = pkgs.dockerTools.buildLayeredImage {
             name = lib.toLower manifest.name;
             tag = imagePackage.version;

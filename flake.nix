@@ -111,5 +111,9 @@
         inherit (self) nixosConfigurations;
         pkgs = nixpkgs.legacyPackages.x86_64-linux;
       };
+      checks.x86_64-linux.host-vms = import ./tests/host-vms.nix {
+        inherit (self) nixosConfigurations;
+        pkgs = nixpkgs.legacyPackages.x86_64-linux;
+      };
     };
 }

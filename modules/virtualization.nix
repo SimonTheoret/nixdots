@@ -27,6 +27,8 @@ in
       package = pkgsUnstable.docker;
       rootless.enable = true;
     };
+    # System users, such as the greeter, have no subordinate IDs for rootless Docker.
+    systemd.user.services.docker.unitConfig.ConditionUser = lib.mkForce "!@system";
     hardware.nvidia-container-toolkit.enable = config.myNvidia.enable;
 
     # The VM has no Nvidia GPU, and qemu-vm.nix overrides `videoDrivers`.

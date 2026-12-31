@@ -90,6 +90,9 @@ in
     ++ optionals (config.myWireless.enable) [ "networkmanager" ];
   };
   hardware.system76.enableAll = true;
+  # The VM has no EFI partition.
+  virtualisation.vmVariant.hardware.system76.firmware-daemon.enable = lib.mkForce false;
+  virtualisation.vmVariantWithBootLoader.hardware.system76.firmware-daemon.enable = lib.mkForce false;
   nixpkgs.config.allowUnfree = true;
   nixpkgs.config.cudaSupport = false;
   environment.variables = {

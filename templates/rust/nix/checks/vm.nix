@@ -3,12 +3,14 @@
   package,
   executables,
 }:
-pkgs.testers.runNixOSTest {
-  name = "${package.pname}-vm";
-  requiredFeatures.kvm = false;
-  nodes.machine.environment.systemPackages = [ package ];
+pkgs.lib.throwIf (executables == [ ]) "The VM check needs at least one executable."
+  pkgs.testers.runNixOSTest
+  {
+    name = "${package.pname}-vm";
+    requiredFeatures.kvm = false;
+    nodes.machine.environment.systemPackages = [ package ];
 
-  testScript = pkgs.lib.concatMapStringsSep "\n" (
-    executable: ''machine.succeed("test -x /run/current-system/sw/bin/${executable}")''
-  ) executables;
-}
+    testScript = pkgs.lib.concatMapStringsSep "\n" (
+      executable: ''machine.succeed("test -x ${package}/bin/${executable}")''
+    ) executables;
+  }

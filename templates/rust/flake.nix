@@ -63,6 +63,8 @@
               (lib.importTOML ./Cargo.toml).package
                 or (throw "Add a [package] to Cargo.toml for the Rust application.")
             );
+        # Programs that the VM check expects. List those in src/bin here too.
+        executables = map (bin: bin.name) ((lib.importTOML ./Cargo.toml).bin or [ manifest ]);
         src = builtins.seq manifest (
           lib.throwIfNot (builtins.pathExists ./Cargo.lock)
             "Generate and track Cargo.lock before running the Nix builds and checks."
@@ -110,7 +112,7 @@
               args
               // {
                 doCheck = false;
-                meta.mainProgram = manifest.default-run or manifest.name;
+                meta.mainProgram = manifest.default-run or (builtins.head executables);
               }
               // lib.optionalAttrs enableAuditable {
                 nativeBuildInputs = args.nativeBuildInputs ++ [ buildPkgs.buildPackages.cargo-auditable ];
@@ -160,10 +162,10 @@
             advisory-db
             ci
             enableVm
+            executables
             ;
           coverageToolchain = toolchains.coverage;
           package = native.package;
-          executables = [ native.package.meta.mainProgram ];
           extraArgs = checkExtraArgs;
         };
 

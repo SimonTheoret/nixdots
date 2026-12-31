@@ -45,7 +45,11 @@ lib.nixos.runTest {
       };
 
       users.users.tester.isNormalUser = true;
-      sops.defaultSopsFile = lib.mkForce "${secrets}/secrets.yaml";
+      sops = {
+        defaultSopsFile = lib.mkForce "${secrets}/secrets.yaml";
+        # Otherwise the evaluation has to build the file.
+        validateSopsFiles = false;
+      };
       system.activationScripts = {
         installAgeKey = "install -Dm600 ${secrets}/key.txt ${config.sops.age.keyFile}";
         setupSecrets.deps = [ "installAgeKey" ];

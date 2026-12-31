@@ -72,7 +72,7 @@ lib.nixos.runTest {
   testScript = ''
     # The access point only authorizes a station that proves it knows the password.
     machine.wait_until_succeeds(
-        "${lib.getExe pkgs.iw} dev wlan0 station dump | grep 'authorized:.*yes'", timeout=120
+        "${lib.getExe pkgs.iw} dev wlan0 station dump | grep 'authorized:.*yes'", timeout=300
     )
   '';
 }

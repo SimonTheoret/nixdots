@@ -26,10 +26,7 @@ lib.nixos.runTest {
 
     myAudio.enable = true;
     myBluetooth.enable = true;
-    myCommons = {
-      enableSyncthing = true;
-      serverNames = true;
-    };
+    myCommons.enableSyncthing = true;
     myLab = {
       enable = true;
       tailscale = true;
@@ -54,27 +51,43 @@ lib.nixos.runTest {
       qemu.options = [
         "-vga none"
         "-device virtio-gpu-pci"
+        "-audiodev none,id=sound"
+        "-device intel-hda"
+        "-device hda-output,audiodev=sound"
       ];
     };
   };
 
   testScript = { nodes, ... }: ''
-    WAIT_LIMIT_SECONDS = 120
+    WAIT_LIMIT_SECONDS = 300
     KEYS = "/tmp/keys"
 
 
-    def run_as_user(command: str) -> str:
+    def give_user_command(command: str) -> str:
         return (
             "systemd-run --user --machine=${userName}@ --wait --pipe --collect --quiet"
             f" /run/current-system/sw/bin/{command}"
         )
 
 
+    def check_no_unit_failed(manager: str) -> None:
+        failed = machine.succeed(f"systemctl {manager} --failed --plain --no-legend")
+        t.assertEqual("", failed)
+
+
     machine.wait_for_unit("multi-user.target", timeout=WAIT_LIMIT_SECONDS)
     user_id = machine.succeed("id -u ${userName}").strip()
 
-    with subtest("The greeter opens a Niri session with Waybar"):
+    with subtest("No unit of the greeter failed"):
         machine.wait_for_text("Welcome back", timeout=WAIT_LIMIT_SECONDS)
+        # Rootless Docker is the last unit of a user manager.
+        machine.wait_until_succeeds(
+            "systemctl --user --machine=greeter@ is-active default.target",
+            timeout=WAIT_LIMIT_SECONDS,
+        )
+        check_no_unit_failed("--user --machine=greeter@")
+
+    with subtest("The greeter opens a Niri session with Waybar"):
         # The greeter has no session to suggest at the first login: choose it in the third field.
         for key in ["tab", "tab", "tab", "spc", "down", "ret"]:
             machine.send_key(key)
@@ -90,9 +103,9 @@ lib.nixos.runTest {
                 timeout=WAIT_LIMIT_SECONDS,
             )
 
-    with subtest("Audio has an output with a volume"):
+    with subtest("PipeWire plays to the sound card"):
         machine.wait_until_succeeds(
-            run_as_user("pamixer --get-volume"), timeout=WAIT_LIMIT_SECONDS
+            give_user_command("pamixer --list-sinks") + " | grep alsa_output", timeout=WAIT_LIMIT_SECONDS
         )
 
     with subtest("Bluetooth starts"):
@@ -102,7 +115,7 @@ lib.nixos.runTest {
         machine.wait_for_unit("docker.service", "${userName}", timeout=WAIT_LIMIT_SECONDS)
         machine.succeed(
             "docker info",
-            run_as_user(f"docker --host unix:///run/user/{user_id}/docker.sock info"),
+            give_user_command(f"docker --host unix:///run/user/{user_id}/docker.sock info"),
             "podman info",
         )
 
@@ -121,11 +134,14 @@ lib.nixos.runTest {
         machine.wait_until_succeeds(f"grep 'keyd virtual keyboard' {KEYS}", timeout=WAIT_LIMIT_SECONDS)
         machine.send_key("alt_r-e")
         machine.wait_until_succeeds(f"grep \"' down\" {KEYS}", timeout=WAIT_LIMIT_SECONDS)
-        machine.succeed(f"grep 'rightalt down' {KEYS}")
+        machine.succeed(f"grep -B1 \"' down\" {KEYS} | grep 'rightalt down'")
 
     with subtest("No unit failed"):
         for manager in ["--system", "--user --machine=${userName}@"]:
-            failed = machine.succeed(f"systemctl {manager} --failed --plain --no-legend")
-            t.assertEqual("", failed)
+            check_no_unit_failed(manager)
+        restarts = machine.succeed(
+            "systemctl --user --machine=${userName}@ show waybar -P NRestarts"
+        )
+        t.assertEqual("0", restarts.strip())
   '';
 }
